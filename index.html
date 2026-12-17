@@ -1,0 +1,1965 @@
+<!DOCTYPE html>
+<html lang="es" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>ArchiStudio 3D PRO — Diseño Arquitectónico y Construcción 2D/3D</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <!-- Three.js r128 & OrbitControls -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+          colors: {
+            cad: {
+              bg: '#0b0e14',
+              panel: '#121721',
+              panel2: '#1a2130',
+              border: '#252f45',
+              accent: '#3b82f6',
+              accentHover: '#2563eb',
+              cyan: '#06b6d4',
+              text: '#e2e8f0',
+              muted: '#94a3b8'
+            }
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #0b0e14;
+      color: #e2e8f0;
+      font-family: 'Inter', sans-serif;
+      user-select: none;
+    }
+    /* Custom scrollbars */
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: #121721; }
+    ::-webkit-scrollbar-thumb { background: #2c3852; border-radius: 99px; }
+    ::-webkit-scrollbar-thumb:hover { background: #3b82f6; }
+
+    .cad-input {
+      background: #0f141e;
+      border: 1px solid #252f45;
+      color: #e2e8f0;
+      border-radius: 6px;
+      padding: 4px 8px;
+      font-size: 12px;
+      outline: none;
+      transition: border-color 0.15s;
+    }
+    .cad-input:focus { border-color: #3b82f6; }
+
+    .cad-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      padding: 6px 10px;
+      border-radius: 6px;
+      font-size: 12px;
+      font-weight: 500;
+      background: #1a2130;
+      border: 1px solid #252f45;
+      color: #e2e8f0;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .cad-btn:hover { background: #252f45; border-color: #3b82f6; }
+    .cad-btn.active { background: #2563eb; border-color: #3b82f6; color: #ffffff; }
+    .cad-btn-danger:hover { background: #7f1d1d; border-color: #ef4444; color: #fecaca; }
+
+    .panel-transition { transition: width 0.2s ease, opacity 0.2s ease; }
+
+    /* Toast notification */
+    #toast-container {
+      position: fixed;
+      bottom: 18px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 9999;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      pointer-events: none;
+    }
+    .toast {
+      background: rgba(18, 23, 33, 0.96);
+      border: 1px solid #3b82f6;
+      color: #f8fafc;
+      padding: 8px 16px;
+      border-radius: 8px;
+      font-size: 12px;
+      font-weight: 500;
+      box-shadow: 0 10px 25px rgba(0,0,0,0.45);
+      backdrop-filter: blur(8px);
+      animation: fadeSlideUp 0.25s ease;
+    }
+    @keyframes fadeSlideUp {
+      from { opacity: 0; transform: translateY(10px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    /* Canvas cursor */
+    #canvas2d { cursor: crosshair; touch-action: none; }
+    #viewport3d canvas { display: block; width: 100% !important; height: 100% !important; outline: none; }
+  </style>
+</head>
+<body class="flex flex-col h-screen w-screen bg-cad-bg text-cad-text">
+
+  <!-- TOP TOOLBAR -->
+  <header class="h-14 shrink-0 bg-cad-panel border-b border-cad-border flex items-center justify-between px-3 gap-2 overflow-x-auto z-30">
+    <!-- Brand & Project -->
+    <div class="flex items-center gap-2 shrink-0">
+      <div class="w-8 h-8 rounded-lg bg-gradient-to-br from-blue-500 to-cyan-500 flex items-center justify-center shadow-md">
+        <svg class="w-5 h-5 text-white" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6" />
+        </svg>
+      </div>
+      <div class="flex flex-col">
+        <span class="text-xs font-bold tracking-wide text-blue-400 leading-none">ArchiStudio 3D PRO</span>
+        <input id="project-name-input" type="text" value="Casa Moderna Demo"
+          class="bg-transparent border-b border-transparent hover:border-cad-border focus:border-blue-500 text-xs font-medium text-white outline-none w-36 sm:w-44 py-0.5"
+          title="Nombre del proyecto (editable)" />
+      </div>
+      <button onclick="openProjectsModal()" class="cad-btn" title="Proyectos guardados">
+        <span>📁</span><span class="hidden md:inline">Proyectos</span>
+      </button>
+      <button onclick="newProject()" class="cad-btn" title="Nuevo proyecto en blanco">
+        <span>📄</span><span class="hidden lg:inline">Nuevo</span>
+      </button>
+      <button onclick="saveCurrentProject(true)" class="cad-btn" title="Guardar proyecto ahora">
+        <span>💾</span><span class="hidden lg:inline">Guardar</span>
+      </button>
+    </div>
+
+    <!-- Undo / Redo & View Mode -->
+    <div class="flex items-center gap-1.5 shrink-0">
+      <button onclick="undo()" id="btn-undo" class="cad-btn px-2" title="Deshacer (Ctrl+Z)">↩️</button>
+      <button onclick="redo()" id="btn-redo" class="cad-btn px-2" title="Rehacer (Ctrl+Y)">↪️</button>
+      <div class="h-5 w-px bg-cad-border mx-1"></div>
+      <div class="flex bg-cad-bg p-0.5 rounded-lg border border-cad-border">
+        <button id="view-btn-2d" onclick="setViewMode('2d')" class="cad-btn border-0 py-1 px-2.5 text-xs">2D</button>
+        <button id="view-btn-split" onclick="setViewMode('split')" class="cad-btn border-0 py-1 px-2.5 text-xs active">Dividida</button>
+        <button id="view-btn-3d" onclick="setViewMode('3d')" class="cad-btn border-0 py-1 px-2.5 text-xs">3D</button>
+      </div>
+    </div>
+
+    <!-- Cameras & Lighting -->
+    <div class="flex items-center gap-1.5 shrink-0">
+      <select id="camera-preset" onchange="applyCameraPreset(this.value)" class="cad-input text-xs py-1" title="Cámara rápida 3D">
+        <option value="">📷 Cámara 3D...</option>
+        <option value="aerial">Aérea</option>
+        <option value="front">Frontal</option>
+        <option value="side">Lateral</option>
+        <option value="interior">Interior</option>
+        <option value="iso">Isométrica</option>
+      </select>
+      <select id="lighting-mode" onchange="setLightingMode(this.value)" class="cad-input text-xs py-1" title="Iluminación">
+        <option value="day">☀️ Día</option>
+        <option value="sunset">🌇 Atardecer</option>
+        <option value="night">🌙 Noche</option>
+      </select>
+    </div>
+
+    <!-- Units, Snap, Floors -->
+    <div class="flex items-center gap-1.5 shrink-0">
+      <select id="unit-select" onchange="setUnit(this.value)" class="cad-input text-xs py-1 font-mono" title="Unidades">
+        <option value="m">m</option>
+        <option value="cm">cm</option>
+      </select>
+      <button id="btn-snap" onclick="toggleSnap()" class="cad-btn active py-1 px-2" title="Ajuste automático a cuadrícula (Snap)">
+        <span>🧲</span><span class="hidden xl:inline">Snap</span>
+      </button>
+      <div class="flex items-center gap-1 bg-cad-bg p-0.5 rounded-lg border border-cad-border">
+        <select id="floor-select" onchange="setActiveFloor(Number(this.value))" class="bg-transparent text-xs px-1.5 py-1 outline-none text-white">
+          <option value="1">Planta 1</option>
+        </select>
+        <button onclick="addNewFloor()" class="cad-btn border-0 py-0.5 px-1.5 text-xs" title="Agregar nueva planta">+</button>
+      </div>
+    </div>
+
+    <!-- Export & Budget -->
+    <div class="flex items-center gap-1.5 shrink-0">
+      <button onclick="openBudgetModal()" class="cad-btn bg-emerald-950/60 border-emerald-700/60 hover:bg-emerald-900/70 text-emerald-200" title="Presupuesto y Cómputo de Materiales">
+        <span>💰</span><span class="hidden md:inline">Presupuesto</span>
+      </button>
+      <button onclick="exportJSON()" class="cad-btn px-2" title="Exportar JSON">⬇️ JSON</button>
+      <label class="cad-btn px-2 cursor-pointer" title="Importar JSON">
+        ⬆️ JSON
+        <input type="file" accept=".json" onchange="importJSON(event)" class="hidden" />
+      </label>
+      <button onclick="exportPNG()" class="cad-btn px-2" title="Exportar Captura PNG">📸 PNG</button>
+    </div>
+  </header>
+
+  <!-- MAIN WORKSPACE -->
+  <div class="flex-1 flex min-h-0 relative overflow-hidden">
+
+    <!-- LEFT COLLAPSIBLE PANEL (CATALOG & LAYERS) -->
+    <aside id="left-panel" class="w-72 shrink-0 bg-cad-panel border-r border-cad-border flex flex-col min-h-0 z-20 panel-transition">
+      <div class="p-2.5 border-b border-cad-border flex items-center justify-between gap-2">
+        <input id="catalog-search" type="text" placeholder="🔍 Buscar objeto o material..."
+          oninput="renderCatalog()"
+          class="cad-input flex-1 text-xs py-1.5" />
+        <button onclick="togglePanel('left')" class="cad-btn px-2 py-1 text-xs" title="Ocultar panel">◀</button>
+      </div>
+
+      <!-- Category Tabs -->
+      <div id="category-tabs" class="flex flex-wrap gap-1 p-2 border-b border-cad-border bg-cad-bg/40">
+        <!-- Populated by JS -->
+      </div>
+
+      <!-- Catalog Items List -->
+      <div id="catalog-content" class="flex-1 overflow-y-auto p-2 space-y-1.5">
+        <!-- Populated by JS -->
+      </div>
+    </aside>
+
+    <!-- Toggle Left Panel Floating Button (shown when collapsed) -->
+    <button id="btn-show-left" onclick="togglePanel('left')"
+      class="hidden absolute top-3 left-3 z-20 cad-btn shadow-lg bg-cad-panel/90">
+      ▶ Catálogo
+    </button>
+
+    <!-- CENTER VIEWPORTS (2D / SPLIT / 3D) -->
+    <main class="flex-1 flex min-w-0 min-h-0 relative bg-cad-bg">
+      <!-- 2D CAD Viewport -->
+      <section id="viewport2d-wrap" class="relative flex-1 min-w-0 min-h-0 border-r border-cad-border overflow-hidden bg-[#0c111a]">
+        <div class="absolute top-2 left-2 z-10 flex items-center gap-1.5 bg-cad-panel/85 backdrop-blur px-2 py-1 rounded-md border border-cad-border text-[11px] font-mono">
+          <span class="text-cyan-400 font-semibold">PLANTA 2D</span>
+          <span class="text-cad-muted">|</span>
+          <span id="status-2d-coords" class="text-slate-300">X: 0.00m Y: 0.00m</span>
+          <button onclick="reset2DView()" class="ml-1 text-blue-400 hover:underline" title="Centrar vista 2D">Centrar</button>
+          <button onclick="toggleMeasureTool()" id="btn-measure-2d" class="ml-1 px-1.5 py-0.5 rounded bg-cad-panel2 hover:bg-blue-900 text-slate-200 border border-cad-border" title="Herramienta de medición de distancia">📏 Medir</button>
+        </div>
+        <div id="room-area-badge" class="absolute bottom-2 left-2 z-10 bg-cad-panel/85 backdrop-blur px-2.5 py-1 rounded-md border border-cad-border text-[11px] font-mono text-emerald-300">
+          Superficie construida: 0.00 m²
+        </div>
+        <canvas id="canvas2d" class="w-full h-full block"></canvas>
+      </section>
+
+      <!-- 3D Viewport -->
+      <section id="viewport3d-wrap" class="relative flex-1 min-w-0 min-h-0 overflow-hidden bg-[#0b0e14]">
+        <div class="absolute top-2 left-2 z-10 flex items-center gap-1.5 bg-cad-panel/85 backdrop-blur px-2 py-1 rounded-md border border-cad-border text-[11px] font-mono">
+          <span class="text-blue-400 font-semibold">VISTA 3D</span>
+          <span class="text-cad-muted">|</span>
+          <span class="text-slate-300">Clic: Seleccionar • Arrastrar: Rotar • Rueda: Zoom</span>
+        </div>
+        <div id="viewport3d" class="w-full h-full"></div>
+      </section>
+    </main>
+
+    <!-- Toggle Right Panel Floating Button (shown when collapsed) -->
+    <button id="btn-show-right" onclick="togglePanel('right')"
+      class="hidden absolute top-3 right-3 z-20 cad-btn shadow-lg bg-cad-panel/90">
+      Propiedades ◀
+    </button>
+
+    <!-- RIGHT COLLAPSIBLE PANEL (PROPERTIES INSPECTOR) -->
+    <aside id="right-panel" class="w-72 shrink-0 bg-cad-panel border-l border-cad-border flex flex-col min-h-0 z-20 panel-transition">
+      <div class="p-2.5 border-b border-cad-border flex items-center justify-between">
+        <span class="text-xs font-semibold uppercase tracking-wider text-slate-300">⚙️ Propiedades</span>
+        <button onclick="togglePanel('right')" class="cad-btn px-2 py-1 text-xs" title="Ocultar panel">▶</button>
+      </div>
+      <div id="properties-content" class="flex-1 overflow-y-auto p-3 space-y-3 text-xs">
+        <div class="text-center text-cad-muted py-12">
+          <div class="text-3xl mb-2">🖱️</div>
+          <p class="font-medium text-slate-300">Ningún objeto seleccionado</p>
+          <p class="mt-1 text-[11px]">Haz clic en cualquier elemento en la vista 2D o 3D para editar sus dimensiones, materiales, color y posición.</p>
+        </div>
+      </div>
+    </aside>
+
+  </div>
+
+  <!-- MODALS -->
+  <!-- Projects Modal -->
+  <div id="projects-modal" class="hidden fixed inset-0 bg-black/70 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+    <div class="bg-cad-panel border border-cad-border rounded-xl shadow-2xl w-full max-w-lg flex flex-col max-h-[80vh]">
+      <div class="p-4 border-b border-cad-border flex items-center justify-between">
+        <h3 class="text-sm font-semibold text-white">📁 Proyectos Guardados</h3>
+        <button onclick="closeModal('projects-modal')" class="cad-btn px-2 py-1">✕</button>
+      </div>
+      <div id="projects-list" class="p-4 overflow-y-auto space-y-2 flex-1"></div>
+      <div class="p-3 border-t border-cad-border flex justify-between items-center">
+        <button onclick="loadDemoHouse(); closeModal('projects-modal');" class="cad-btn text-xs">🏠 Cargar Casa Demo</button>
+        <button onclick="newProject(); closeModal('projects-modal');" class="cad-btn active text-xs">+ Proyecto Nuevo</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Budget Modal -->
+  <div id="budget-modal" class="hidden fixed inset-0 bg-black/70 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+    <div class="bg-cad-panel border border-cad-border rounded-xl shadow-2xl w-full max-w-3xl flex flex-col max-h-[85vh]">
+      <div class="p-4 border-b border-cad-border flex items-center justify-between">
+        <div>
+          <h3 class="text-sm font-semibold text-white">💰 Presupuesto y Cómputo de Materiales</h3>
+          <p class="text-[11px] text-cad-muted">Edita los precios unitarios para recalcular el estimado en tiempo real.</p>
+        </div>
+        <button onclick="closeModal('budget-modal')" class="cad-btn px-2 py-1">✕</button>
+      </div>
+      <div class="p-4 overflow-y-auto flex-1">
+        <table class="w-full text-left border-collapse text-xs">
+          <thead>
+            <tr class="border-b border-cad-border text-cad-muted">
+              <th class="py-2 pr-2">Elemento</th>
+              <th class="py-2 px-2">Categoría</th>
+              <th class="py-2 px-2 text-right">Cant.</th>
+              <th class="py-2 px-2 text-right">Superficie / Vol.</th>
+              <th class="py-2 px-2 text-right">Precio Unit. ($)</th>
+              <th class="py-2 pl-2 text-right">Subtotal ($)</th>
+            </tr>
+          </thead>
+          <tbody id="budget-tbody"></tbody>
+        </table>
+      </div>
+      <div class="p-4 border-t border-cad-border flex flex-wrap items-center justify-between gap-2 bg-cad-bg/50 rounded-b-xl">
+        <div class="text-xs text-cad-muted">
+          Superficie construida total: <span id="budget-area" class="font-mono text-white font-semibold">0.00 m²</span>
+        </div>
+        <div class="text-base font-bold text-emerald-400 font-mono">
+          TOTAL ESTIMADO: <span id="budget-total">$0.00</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Container -->
+  <div id="toast-container"></div>
+
+  <script>
+    // =========================================================================
+    // ARCHISTUDIO 3D PRO — CORE STATE, CATALOGS & UTILITIES
+    // =========================================================================
+
+    const STORAGE_KEY_PROJECTS = 'archistudio3d_pro_projects_v1';
+    const STORAGE_KEY_ACTIVE = 'archistudio3d_pro_active_v1';
+    const STORAGE_KEY_FAVCOLORS = 'archistudio3d_pro_favcolors_v1';
+
+    let appState = {
+      projectId: 'demo-house',
+      projectName: 'Casa Moderna Demo',
+      unit: 'm', // 'm' | 'cm'
+      snap: true,
+      snapSize: 0.25,
+      viewMode: 'split', // '2d' | 'split' | '3d'
+      activeFloor: 1,
+      floors: [1],
+      floorHeight: 2.8,
+      lighting: 'day', // 'day' | 'sunset' | 'night'
+      objects: [],
+      selectedId: null,
+      layersVisible: {
+        construccion: true,
+        muebles: true,
+        dormitorio: true,
+        cocina: true,
+        exterior: true,
+        mascotas: true
+      },
+      customPrices: {},
+      favoriteColors: ['#ffffff', '#cbd5e1', '#94a3b8', '#475569', '#1e293b', '#8b5a2b', '#b91c1c', '#2563eb', '#059669', '#d97706']
+    };
+
+    // Undo / Redo History
+    let historyStack = [];
+    let historyIndex = -1;
+    const MAX_HISTORY = 50;
+
+    // 2D Viewport state
+    let view2d = {
+      offsetX: 0,
+      offsetY: 0,
+      scale: 32, // pixels per meter
+      isPanning: false,
+      isDragging: false,
+      dragStartX: 0,
+      dragStartY: 0,
+      dragObjStartX: 0,
+      dragObjStartZ: 0,
+      measureMode: false,
+      measureStart: null,
+      measureEnd: null
+    };
+
+    // 3D Scene Globals
+    let scene, camera, renderer, controls, raycaster, mouse3d;
+    let ambientLight, sunLight, hemiLight, interiorLights = [];
+    let meshMap = new Map(); // id -> THREE.Group
+    let selectionHelper = null;
+    let groundMesh, gridHelper3d;
+    let textureCache = new Map();
+    let poolWaterMeshes = [];
+
+    // =========================================================================
+    // MATERIALS & PROCEDURAL TEXTURES
+    // =========================================================================
+    const MATERIALS = [
+      { id: 'porcelanato', name: 'Porcelanato', color: '#e5e7eb', roughness: 0.25, metalness: 0.1 },
+      { id: 'ceramica', name: 'Cerámica', color: '#d6d3d1', roughness: 0.35, metalness: 0.05 },
+      { id: 'marmol', name: 'Mármol', color: '#f1f5f9', roughness: 0.18, metalness: 0.15 },
+      { id: 'granito', name: 'Granito', color: '#64748b', roughness: 0.45, metalness: 0.1 },
+      { id: 'madera', name: 'Madera', color: '#9a6b3d', roughness: 0.72, metalness: 0.02 },
+      { id: 'parquet', name: 'Parquet', color: '#b07d4f', roughness: 0.55, metalness: 0.04 },
+      { id: 'hormigon', name: 'Hormigón pulido', color: '#94a3b8', roughness: 0.5, metalness: 0.08 },
+      { id: 'cesped', name: 'Césped artificial', color: '#2f7a3e', roughness: 0.95, metalness: 0.0 },
+      { id: 'ladrillo', name: 'Ladrillo visto', color: '#9c4221', roughness: 0.88, metalness: 0.02 },
+      { id: 'piedra', name: 'Piedra decorativa', color: '#78716c', roughness: 0.9, metalness: 0.02 },
+      { id: 'pintura', name: 'Pintura lisa', color: '#f8fafc', roughness: 0.78, metalness: 0.0 },
+      { id: 'yeso', name: 'Yeso', color: '#f1f5f9', roughness: 0.85, metalness: 0.0 },
+      { id: 'vidrio', name: 'Vidrio / Cristal', color: '#bae6fd', roughness: 0.05, metalness: 0.2, opacity: 0.42 },
+      { id: 'agua', name: 'Agua Piscina', color: '#06b6d4', roughness: 0.1, metalness: 0.1, opacity: 0.78 },
+      { id: 'metal', name: 'Metal / Acero', color: '#475569', roughness: 0.3, metalness: 0.85 },
+      { id: 'tela', name: 'Tela / Tapiz', color: '#64748b', roughness: 0.92, metalness: 0.0 }
+    ];
+
+    function getProceduralTexture(matId) {
+      if (textureCache.has(matId)) return textureCache.get(matId);
+      const c = document.createElement('canvas');
+      c.width = 256; c.height = 256;
+      const ctx = c.getContext('2d');
+
+      if (matId === 'ladrillo') {
+        ctx.fillStyle = '#cbd5e1'; ctx.fillRect(0, 0, 256, 256);
+        const rows = 8, cols = 4;
+        const bh = 256 / rows, bw = 256 / cols;
+        for (let r = 0; r < rows; r++) {
+          const offset = (r % 2) * (bw / 2);
+          for (let col = -1; col <= cols; col++) {
+            const shade = 140 + Math.floor(Math.random() * 40);
+            ctx.fillStyle = `rgb(${shade}, ${60 + Math.floor(Math.random() * 25)}, 35)`;
+            ctx.fillRect(col * bw + offset + 3, r * bh + 3, bw - 6, bh - 6);
+          }
+        }
+      } else if (matId === 'madera' || matId === 'parquet') {
+        ctx.fillStyle = matId === 'madera' ? '#9a6b3d' : '#b07d4f';
+        ctx.fillRect(0, 0, 256, 256);
+        ctx.strokeStyle = 'rgba(60,30,10,0.22)';
+        for (let y = 0; y < 256; y += 3) {
+          ctx.beginPath();
+          ctx.moveTo(0, y);
+          ctx.bezierCurveTo(85, y + Math.sin(y * 0.1) * 4, 170, y - Math.cos(y * 0.08) * 4, 256, y);
+          ctx.stroke();
+        }
+        if (matId === 'parquet') {
+          ctx.strokeStyle = 'rgba(40,20,5,0.35)';
+          ctx.lineWidth = 2;
+          for (let i = 0; i < 256; i += 32) {
+            ctx.beginPath(); ctx.moveTo(i, 0); ctx.lineTo(i, 256); ctx.stroke();
+            ctx.beginPath(); ctx.moveTo(0, i * 2); ctx.lineTo(256, i * 2); ctx.stroke();
+          }
+        }
+      } else if (matId === 'porcelanato' || matId === 'ceramica') {
+        ctx.fillStyle = matId === 'porcelanato' ? '#e5e7eb' : '#d6d3d1';
+        ctx.fillRect(0, 0, 256, 256);
+        ctx.strokeStyle = 'rgba(100,116,139,0.35)';
+        ctx.lineWidth = 3;
+        const step = matId === 'porcelanato' ? 128 : 64;
+        for (let x = 0; x <= 256; x += step) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, 256); ctx.stroke(); }
+        for (let y = 0; y <= 256; y += step) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(256, y); ctx.stroke(); }
+      } else if (matId === 'marmol') {
+        ctx.fillStyle = '#f8fafc'; ctx.fillRect(0, 0, 256, 256);
+        ctx.strokeStyle = 'rgba(148,163,184,0.38)';
+        ctx.lineWidth = 2;
+        for (let i = 0; i < 12; i++) {
+          ctx.beginPath();
+          let x = Math.random() * 256, y = 0;
+          ctx.moveTo(x, y);
+          for (let j = 0; j < 6; j++) {
+            x += (Math.random() - 0.5) * 60;
+            y += 45;
+            ctx.lineTo(x, y);
+          }
+          ctx.stroke();
+        }
+      } else if (matId === 'piedra' || matId === 'granito' || matId === 'hormigon') {
+        ctx.fillStyle = matId === 'hormigon' ? '#94a3b8' : matId === 'granito' ? '#64748b' : '#78716c';
+        ctx.fillRect(0, 0, 256, 256);
+        for (let i = 0; i < 1800; i++) {
+          const v = Math.random() > 0.5 ? 255 : 0;
+          ctx.fillStyle = `rgba(${v},${v},${v},${Math.random() * 0.14})`;
+          ctx.fillRect(Math.random() * 256, Math.random() * 256, 3, 3);
+        }
+      } else if (matId === 'cesped') {
+        ctx.fillStyle = '#2e7d32'; ctx.fillRect(0, 0, 256, 256);
+        for (let i = 0; i < 2400; i++) {
+          ctx.fillStyle = Math.random() > 0.5 ? '#388e3c' : '#1b5e20';
+          ctx.fillRect(Math.random() * 256, Math.random() * 256, 2, 6);
+        }
+      } else if (matId === 'agua') {
+        ctx.fillStyle = '#0891b2'; ctx.fillRect(0, 0, 256, 256);
+        ctx.strokeStyle = 'rgba(207,250,254,0.35)';
+        ctx.lineWidth = 3;
+        for (let y = 0; y < 256; y += 20) {
+          ctx.beginPath();
+          for (let x = 0; x <= 256; x += 16) {
+            ctx.lineTo(x, y + Math.sin(x * 0.08 + y * 0.05) * 6);
+          }
+          ctx.stroke();
+        }
+      } else {
+        return null;
+      }
+
+      const tex = new THREE.CanvasTexture(c);
+      tex.wrapS = THREE.RepeatWrapping;
+      tex.wrapT = THREE.RepeatWrapping;
+      tex.repeat.set(2, 2);
+      textureCache.set(matId, tex);
+      return tex;
+    }
+
+    // =========================================================================
+    // CATALOG DEFINITIONS
+    // =========================================================================
+    const CATEGORIES = [
+      { id: 'construccion', label: '🏗️ Construcción' },
+      { id: 'materiales', label: '🎨 Materiales' },
+      { id: 'muebles', label: '🛋️ Sala/Comedor' },
+      { id: 'dormitorio', label: '🛏️ Dormitorio' },
+      { id: 'cocina', label: '🍳 Cocina/Baño' },
+      { id: 'exterior', label: '🌳 Exterior' },
+      { id: 'mascotas', label: '🐾 Mascotas' },
+      { id: 'capas', label: '🗂️ Capas' }
+    ];
+
+    const CATALOG_ITEMS = [
+      // Construcción
+      { type: 'wall_ext', cat: 'construccion', name: 'Pared Exterior', icon: '🧱', w: 4, h: 2.8, d: 0.25, color: '#f1f5f9', mat: 'pintura', price: 180 },
+      { type: 'wall_int', cat: 'construccion', name: 'Pared Interior', icon: '🧱', w: 3, h: 2.8, d: 0.15, color: '#e2e8f0', mat: 'yeso', price: 120 },
+      { type: 'col_square', cat: 'construccion', name: 'Columna Cuadrada', icon: '🏛️', w: 0.35, h: 2.8, d: 0.35, color: '#cbd5e1', mat: 'hormigon', price: 95 },
+      { type: 'col_round', cat: 'construccion', name: 'Columna Redonda', icon: '⚪', w: 0.35, h: 2.8, d: 0.35, color: '#e2e8f0', mat: 'yeso', price: 110 },
+      { type: 'col_deco', cat: 'construccion', name: 'Columna Decorativa', icon: '🏺', w: 0.4, h: 2.8, d: 0.4, color: '#f5f5f4', mat: 'marmol', price: 190 },
+      { type: 'beam', cat: 'construccion', name: 'Viga Estructural', icon: '➖', w: 4, h: 0.3, d: 0.25, color: '#64748b', mat: 'hormigon', price: 140 },
+      { type: 'floor', cat: 'construccion', name: 'Piso / Losa', icon: '⬜', w: 6, h: 0.12, d: 6, color: '#e5e7eb', mat: 'porcelanato', price: 320 },
+      { type: 'roof_flat', cat: 'construccion', name: 'Techo Plano', icon: '⬛', w: 10, h: 0.25, d: 8, color: '#334155', mat: 'hormigon', price: 650 },
+      { type: 'roof_gable', cat: 'construccion', name: 'Techo Dos Aguas', icon: '🏠', w: 10, h: 1.8, d: 8, color: '#9c4221', mat: 'ladrillo', price: 890 },
+      { type: 'roof_slope', cat: 'construccion', name: 'Techo Inclinado', icon: '📐', w: 8, h: 1.2, d: 6, color: '#475569', mat: 'metal', price: 720 },
+      { type: 'stairs_straight', cat: 'construccion', name: 'Escalera Recta', icon: '🪜', w: 1.2, h: 2.8, d: 3.6, color: '#9a6b3d', mat: 'madera', price: 540 },
+      { type: 'stairs_l', cat: 'construccion', name: 'Escalera en L', icon: '↪️', w: 2.5, h: 2.8, d: 2.5, color: '#9a6b3d', mat: 'madera', price: 680 },
+      { type: 'stairs_spiral', cat: 'construccion', name: 'Escalera Caracol', icon: '🌀', w: 1.8, h: 2.8, d: 1.8, color: '#475569', mat: 'metal', price: 760 },
+      { type: 'balcony', cat: 'construccion', name: 'Balcón / Terraza', icon: '🏞️', w: 4, h: 1.0, d: 2, color: '#cbd5e1', mat: 'hormigon', price: 420 },
+      { type: 'door_main', cat: 'construccion', name: 'Puerta Principal', icon: '🚪', w: 1.0, h: 2.15, d: 0.28, color: '#5c3a21', mat: 'madera', price: 280 },
+      { type: 'door_int', cat: 'construccion', name: 'Puerta Interior', icon: '🚪', w: 0.85, h: 2.1, d: 0.18, color: '#8b5a2b', mat: 'madera', price: 160 },
+      { type: 'door_sliding', cat: 'construccion', name: 'Puerta Corrediza', icon: '↔️', w: 2.2, h: 2.15, d: 0.28, color: '#bae6fd', mat: 'vidrio', price: 410 },
+      { type: 'door_double', cat: 'construccion', name: 'Puerta Doble', icon: '🚪', w: 1.8, h: 2.2, d: 0.28, color: '#6b4226', mat: 'madera', price: 450 },
+      { type: 'door_garage', cat: 'construccion', name: 'Puerta Garaje', icon: '🚗', w: 3.0, h: 2.3, d: 0.28, color: '#475569', mat: 'metal', price: 620 },
+      { type: 'win_std', cat: 'construccion', name: 'Ventana Estándar', icon: '🪟', w: 1.5, h: 1.2, d: 0.28, color: '#bae6fd', mat: 'vidrio', price: 210 },
+      { type: 'win_pano', cat: 'construccion', name: 'Ventana Panorámica', icon: '🪟', w: 3.2, h: 2.0, d: 0.28, color: '#bae6fd', mat: 'vidrio', price: 480 },
+      { type: 'win_sliding', cat: 'construccion', name: 'Ventana Corrediza', icon: '🪟', w: 2.0, h: 1.3, d: 0.28, color: '#bae6fd', mat: 'vidrio', price: 260 },
+      { type: 'fireplace', cat: 'construccion', name: 'Chimenea', icon: '🔥', w: 1.4, h: 2.4, d: 0.7, color: '#78716c', mat: 'piedra', price: 590 },
+
+      // Sala y Comedor
+      { type: 'sofa3', cat: 'muebles', name: 'Sofá 3 Cuerpos', icon: '🛋️', w: 2.2, h: 0.85, d: 0.9, color: '#475569', mat: 'tela', price: 580 },
+      { type: 'sofa_l', cat: 'muebles', name: 'Sofá Esquinero', icon: '🛋️', w: 2.8, h: 0.85, d: 2.0, color: '#334155', mat: 'tela', price: 890 },
+      { type: 'armchair', cat: 'muebles', name: 'Sillón', icon: '🪑', w: 0.85, h: 0.85, d: 0.85, color: '#64748b', mat: 'tela', price: 240 },
+      { type: 'coffee_table', cat: 'muebles', name: 'Mesa de Centro', icon: '🪵', w: 1.2, h: 0.45, d: 0.7, color: '#9a6b3d', mat: 'madera', price: 180 },
+      { type: 'tv_unit', cat: 'muebles', name: 'Mueble TV + TV', icon: '📺', w: 1.8, h: 1.3, d: 0.45, color: '#1e293b', mat: 'madera', price: 520 },
+      { type: 'bookshelf', cat: 'muebles', name: 'Estantería', icon: '📚', w: 1.2, h: 2.0, d: 0.35, color: '#8b5a2b', mat: 'madera', price: 290 },
+      { type: 'rug', cat: 'muebles', name: 'Alfombra', icon: '🧶', w: 2.4, h: 0.03, d: 1.6, color: '#cbd5e1', mat: 'tela', price: 150 },
+      { type: 'dining_table', cat: 'muebles', name: 'Mesa de Comedor', icon: '🍽️', w: 1.8, h: 0.78, d: 1.0, color: '#7c4f28', mat: 'madera', price: 420 },
+      { type: 'chair', cat: 'muebles', name: 'Silla', icon: '🪑', w: 0.48, h: 0.9, d: 0.5, color: '#475569', mat: 'madera', price: 75 },
+      { type: 'lamp_pendant', cat: 'muebles', name: 'Lámpara Colgante', icon: '💡', w: 0.4, h: 0.8, d: 0.4, color: '#fef08a', mat: 'metal', price: 110 },
+      { type: 'lamp_floor', cat: 'muebles', name: 'Lámpara de Pie', icon: '🛋️', w: 0.35, h: 1.6, d: 0.35, color: '#fde047', mat: 'metal', price: 130 },
+      { type: 'painting', cat: 'muebles', name: 'Cuadro Decorativo', icon: '🖼️', w: 1.2, h: 0.8, d: 0.05, color: '#3b82f6', mat: 'pintura', price: 90 },
+      { type: 'plant_int', cat: 'muebles', name: 'Planta Interior', icon: '🪴', w: 0.5, h: 1.1, d: 0.5, color: '#2e7d32', mat: 'cesped', price: 65 },
+
+      // Dormitorios
+      { type: 'bed_single', cat: 'dormitorio', name: 'Cama Individual', icon: '🛏️', w: 1.0, h: 0.9, d: 2.0, color: '#e2e8f0', mat: 'tela', price: 320 },
+      { type: 'bed_queen', cat: 'dormitorio', name: 'Cama Queen', icon: '🛏️', w: 1.6, h: 0.95, d: 2.05, color: '#cbd5e1', mat: 'tela', price: 540 },
+      { type: 'bed_king', cat: 'dormitorio', name: 'Cama King', icon: '🛏️', w: 2.0, h: 1.0, d: 2.1, color: '#f1f5f9', mat: 'tela', price: 690 },
+      { type: 'wardrobe', cat: 'dormitorio', name: 'Armario / Closet', icon: '🚪', w: 1.8, h: 2.2, d: 0.6, color: '#8b5a2b', mat: 'madera', price: 480 },
+      { type: 'nightstand', cat: 'dormitorio', name: 'Velador', icon: '🪑', w: 0.5, h: 0.55, d: 0.4, color: '#9a6b3d', mat: 'madera', price: 95 },
+      { type: 'dresser', cat: 'dormitorio', name: 'Cómoda', icon: '🗄️', w: 1.2, h: 0.9, d: 0.5, color: '#9a6b3d', mat: 'madera', price: 240 },
+      { type: 'desk', cat: 'dormitorio', name: 'Escritorio', icon: '💻', w: 1.4, h: 0.76, d: 0.65, color: '#334155', mat: 'madera', price: 210 },
+      { type: 'office_chair', cat: 'dormitorio', name: 'Silla de Oficina', icon: '💺', w: 0.6, h: 1.1, d: 0.6, color: '#1e293b', mat: 'tela', price: 145 },
+      { type: 'mirror', cat: 'dormitorio', name: 'Espejo', icon: '🪞', w: 0.7, h: 1.6, d: 0.05, color: '#e0f2fe', mat: 'vidrio', price: 120 },
+
+      // Cocina y Baños
+      { type: 'fridge', cat: 'cocina', name: 'Refrigerador', icon: '🧊', w: 0.85, h: 1.85, d: 0.75, color: '#cbd5e1', mat: 'metal', price: 780 },
+      { type: 'stove', cat: 'cocina', name: 'Estufa / Horno', icon: '🔥', w: 0.8, h: 0.9, d: 0.7, color: '#334155', mat: 'metal', price: 520 },
+      { type: 'island', cat: 'cocina', name: 'Isla de Cocina', icon: '🏝️', w: 2.2, h: 0.92, d: 1.0, color: '#f1f5f9', mat: 'marmol', price: 640 },
+      { type: 'cabinet', cat: 'cocina', name: 'Gabinete Inferior', icon: '🗄️', w: 1.2, h: 0.9, d: 0.6, color: '#475569', mat: 'madera', price: 220 },
+      { type: 'sink_kitchen', cat: 'cocina', name: 'Lavaplatos', icon: '🚰', w: 1.0, h: 0.9, d: 0.6, color: '#94a3b8', mat: 'metal', price: 260 },
+      { type: 'toilet', cat: 'cocina', name: 'Inodoro', icon: '🚽', w: 0.45, h: 0.78, d: 0.7, color: '#f8fafc', mat: 'porcelanato', price: 190 },
+      { type: 'sink_bath', cat: 'cocina', name: 'Lavamanos', icon: '🧼', w: 0.7, h: 0.85, d: 0.5, color: '#f8fafc', mat: 'porcelanato', price: 170 },
+      { type: 'shower', cat: 'cocina', name: 'Ducha', icon: '🚿', w: 1.0, h: 2.1, d: 1.0, color: '#bae6fd', mat: 'vidrio', price: 380 },
+      { type: 'bathtub', cat: 'cocina', name: 'Bañera', icon: '🛁', w: 0.85, h: 0.65, d: 1.7, color: '#f8fafc', mat: 'porcelanato', price: 490 },
+      { type: 'washer', cat: 'cocina', name: 'Lavadora', icon: '🧺', w: 0.65, h: 0.88, d: 0.65, color: '#e2e8f0', mat: 'metal', price: 410 },
+
+      // Exteriores y Jardín
+      { type: 'fence', cat: 'exterior', name: 'Reja / Cerca', icon: '🚧', w: 3.0, h: 1.4, d: 0.12, color: '#334155', mat: 'metal', price: 140 },
+      { type: 'gate', cat: 'exterior', name: 'Portón', icon: '🚪', w: 3.2, h: 1.8, d: 0.15, color: '#1e293b', mat: 'metal', price: 360 },
+      { type: 'tree', cat: 'exterior', name: 'Árbol', icon: '🌳', w: 2.2, h: 3.8, d: 2.2, color: '#2e7d32', mat: 'cesped', price: 120 },
+      { type: 'palm', cat: 'exterior', name: 'Palmera', icon: '🌴', w: 2.0, h: 4.5, d: 2.0, color: '#16a34a', mat: 'cesped', price: 160 },
+      { type: 'bush', cat: 'exterior', name: 'Arbusto / Maceta', icon: '🌿', w: 0.8, h: 0.8, d: 0.8, color: '#15803d', mat: 'cesped', price: 45 },
+      { type: 'stone_path', cat: 'exterior', name: 'Camino de Piedra', icon: '🪨', w: 1.2, h: 0.05, d: 3.0, color: '#94a3b8', mat: 'piedra', price: 95 },
+      { type: 'pool', cat: 'exterior', name: 'Piscina', icon: '🏊', w: 5.0, h: 0.25, d: 3.2, color: '#06b6d4', mat: 'agua', price: 3200 },
+      { type: 'fountain', cat: 'exterior', name: 'Fuente de Agua', icon: '⛲', w: 1.6, h: 1.1, d: 1.6, color: '#94a3b8', mat: 'piedra', price: 620 },
+      { type: 'car', cat: 'exterior', name: 'Auto / Vehículo', icon: '🚗', w: 1.9, h: 1.45, d: 4.3, color: '#dc2626', mat: 'metal', price: 0 },
+      { type: 'bench', cat: 'exterior', name: 'Banca Exterior', icon: '🪑', w: 1.5, h: 0.8, d: 0.55, color: '#8b5a2b', mat: 'madera', price: 135 },
+      { type: 'bbq', cat: 'exterior', name: 'Parrilla / BBQ', icon: '🍖', w: 1.2, h: 1.1, d: 0.65, color: '#1e293b', mat: 'metal', price: 290 },
+      { type: 'lamp_post', cat: 'exterior', name: 'Poste de Luz', icon: '🏮', w: 0.35, h: 2.8, d: 0.35, color: '#1e293b', mat: 'metal', price: 145 },
+
+      // Mascotas y Seres Vivos
+      { type: 'dog', cat: 'mascotas', name: 'Perro', icon: '🐕', w: 0.45, h: 0.6, d: 0.9, color: '#b45309', mat: 'tela', price: 0 },
+      { type: 'cat', cat: 'mascotas', name: 'Gato', icon: '🐈', w: 0.25, h: 0.38, d: 0.55, color: '#64748b', mat: 'tela', price: 0 },
+      { type: 'rabbit', cat: 'mascotas', name: 'Conejo', icon: '🐇', w: 0.22, h: 0.32, d: 0.38, color: '#f8fafc', mat: 'tela', price: 0 },
+      { type: 'aquarium', cat: 'mascotas', name: 'Acuario / Pecera', icon: '🐠', w: 1.0, h: 0.65, d: 0.45, color: '#06b6d4', mat: 'agua', price: 210 },
+      { type: 'turtle', cat: 'mascotas', name: 'Tortuga', icon: '🐢', w: 0.3, h: 0.18, d: 0.42, color: '#166534', mat: 'cesped', price: 0 }
+    ];
+
+    let activeCategory = 'construccion';
+
+    // =========================================================================
+    // UNIT & TOAST HELPERS
+    // =========================================================================
+    function fmtLen(meters) {
+      if (appState.unit === 'cm') return `${(meters * 100).toFixed(0)} cm`;
+      return `${meters.toFixed(2)} m`;
+    }
+    function toInputUnit(meters) {
+      return appState.unit === 'cm' ? Number((meters * 100).toFixed(1)) : Number(meters.toFixed(2));
+    }
+    function fromInputUnit(val) {
+      const n = parseFloat(val);
+      if (isNaN(n)) return 0;
+      return appState.unit === 'cm' ? n / 100 : n;
+    }
+    function snapVal(v) {
+      if (!appState.snap) return v;
+      return Math.round(v / appState.snapSize) * appState.snapSize;
+    }
+    function showToast(msg) {
+      const c = document.getElementById('toast-container');
+      const el = document.createElement('div');
+      el.className = 'toast';
+      el.textContent = msg;
+      c.appendChild(el);
+      setTimeout(() => { el.style.opacity = '0'; setTimeout(() => el.remove(), 300); }, 2400);
+    }
+    function uid() {
+      return 'obj_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 6);
+    }
+
+    // =========================================================================
+    // HISTORY (UNDO / REDO)
+    // =========================================================================
+    function pushHistory() {
+      const snap = JSON.stringify(appState.objects);
+      if (historyIndex >= 0 && historyStack[historyIndex] === snap) return;
+      historyStack = historyStack.slice(0, historyIndex + 1);
+      historyStack.push(snap);
+      if (historyStack.length > MAX_HISTORY) historyStack.shift();
+      else historyIndex++;
+      updateUndoRedoButtons();
+      autoSave();
+    }
+    function undo() {
+      if (historyIndex <= 0) return showToast('No hay más acciones para deshacer');
+      historyIndex--;
+      appState.objects = JSON.parse(historyStack[historyIndex]);
+      if (!appState.objects.find(o => o.id === appState.selectedId)) appState.selectedId = null;
+      syncAll();
+      updateUndoRedoButtons();
+      showToast('↩️ Deshecho');
+    }
+    function redo() {
+      if (historyIndex >= historyStack.length - 1) return showToast('No hay más acciones para rehacer');
+      historyIndex++;
+      appState.objects = JSON.parse(historyStack[historyIndex]);
+      syncAll();
+      updateUndoRedoButtons();
+      showToast('↪️ Rehecho');
+    }
+    function updateUndoRedoButtons() {
+      document.getElementById('btn-undo').style.opacity = historyIndex > 0 ? '1' : '0.4';
+      document.getElementById('btn-redo').style.opacity = historyIndex < historyStack.length - 1 ? '1' : '0.4';
+    }
+
+    // =========================================================================
+    // DEMO HOUSE
+    // =========================================================================
+    function createObj(def, overrides = {}) {
+      const matObj = MATERIALS.find(m => m.id === def.mat) || MATERIALS[0];
+      return {
+        id: uid(),
+        type: def.type,
+        cat: def.cat,
+        name: def.name,
+        floor: appState.activeFloor,
+        x: 0, y: 0, z: 0,
+        w: def.w, h: def.h, d: def.d,
+        rot: 0, // degrees
+        color: def.color,
+        mat: def.mat,
+        roughness: matObj.roughness,
+        metalness: matObj.metalness,
+        opacity: matObj.opacity !== undefined ? matObj.opacity : 1,
+        locked: false,
+        hidden: false,
+        price: def.price || 0,
+        ...overrides
+      };
+    }
+
+    function addObjectByType(type, overrides = {}) {
+      const def = CATALOG_ITEMS.find(i => i.type === type);
+      if (!def) return null;
+      const obj = createObj(def, overrides);
+      appState.objects.push(obj);
+      return obj;
+    }
+
+    function loadDemoHouse() {
+      appState.projectId = 'demo-house';
+      appState.projectName = 'Casa Moderna Demo';
+      appState.activeFloor = 1;
+      appState.floors = [1];
+      appState.objects = [];
+      appState.selectedId = null;
+
+      // Floor slab
+      addObjectByType('floor', { name: 'Losa Principal', x: 0, z: 0, w: 11, h: 0.14, d: 9, mat: 'porcelanato', color: '#e5e7eb' });
+      // Exterior terrace floor
+      addObjectByType('floor', { name: 'Terraza Exterior', x: 0, z: 6, w: 11, h: 0.1, d: 3.5, mat: 'madera', color: '#b07d4f' });
+
+      // Walls
+      addObjectByType('wall_ext', { name: 'Pared Norte', x: 0, z: -4.4, w: 11, h: 2.8, d: 0.25, color: '#f1f5f9', mat: 'pintura' });
+      addObjectByType('wall_ext', { name: 'Pared Oeste', x: -5.4, z: 0, w: 0.25, h: 2.8, d: 9, color: '#f1f5f9', mat: 'pintura' });
+      addObjectByType('wall_ext', { name: 'Pared Este', x: 5.4, z: 0, w: 0.25, h: 2.8, d: 9, color: '#f1f5f9', mat: 'ladrillo' });
+      addObjectByType('wall_ext', { name: 'Pared Sur Izq', x: -3.2, z: 4.4, w: 4.6, h: 2.8, d: 0.25, color: '#f1f5f9', mat: 'pintura' });
+      addObjectByType('wall_ext', { name: 'Pared Sur Der', x: 3.5, z: 4.4, w: 4.0, h: 2.8, d: 0.25, color: '#f1f5f9', mat: 'pintura' });
+
+      // Interior wall separating bedroom
+      addObjectByType('wall_int', { name: 'División Dormitorio', x: 1.0, z: -1.8, w: 0.15, h: 2.8, d: 5.0, color: '#e2e8f0', mat: 'yeso' });
+
+      // Doors & Panoramic Windows
+      addObjectByType('door_main', { name: 'Puerta Principal', x: 0.2, y: 0, z: 4.4, w: 1.2, h: 2.2, d: 0.28 });
+      addObjectByType('win_pano', { name: 'Ventana Panorámica Sala', x: -3.2, y: 0.4, z: 4.45, w: 3.0, h: 1.9, d: 0.28 });
+      addObjectByType('win_std', { name: 'Ventana Dormitorio', x: 3.3, y: 0.9, z: -4.45, w: 2.0, h: 1.3, d: 0.28 });
+
+      // Roof (slightly translucent or sleek flat roof)
+      addObjectByType('roof_flat', { name: 'Techo Moderno', x: 0, y: 2.8, z: 0, w: 11.6, h: 0.22, d: 9.6, color: '#1e293b', mat: 'hormigon', opacity: 0.38 });
+
+      // Living room
+      addObjectByType('rug', { name: 'Alfombra Sala', x: -2.4, y: 0.14, z: 1.2, w: 3.0, d: 2.2, color: '#94a3b8' });
+      addObjectByType('sofa3', { name: 'Sofá Sala', x: -2.4, y: 0.14, z: 0.1, rot: 0, color: '#334155' });
+      addObjectByType('coffee_table', { name: 'Mesa de Centro', x: -2.4, y: 0.14, z: 1.3, color: '#9a6b3d' });
+      addObjectByType('tv_unit', { name: 'Centro TV', x: -2.4, y: 0.14, z: 3.6, rot: 180 });
+      addObjectByType('plant_int', { name: 'Planta Esquina', x: -4.6, y: 0.14, z: -3.6 });
+
+      // Dining room
+      addObjectByType('dining_table', { name: 'Mesa de Comedor', x: -2.4, y: 0.14, z: -2.2 });
+      addObjectByType('chair', { x: -3.0, y: 0.14, z: -1.5, rot: 180 });
+      addObjectByType('chair', { x: -1.8, y: 0.14, z: -1.5, rot: 180 });
+      addObjectByType('chair', { x: -3.0, y: 0.14, z: -2.9, rot: 0 });
+      addObjectByType('chair', { x: -1.8, y: 0.14, z: -2.9, rot: 0 });
+
+      // Bedroom
+      addObjectByType('bed_queen', { name: 'Cama Principal', x: 3.3, y: 0.14, z: -2.5, rot: 0, color: '#cbd5e1' });
+      addObjectByType('nightstand', { x: 2.1, y: 0.14, z: -3.2 });
+      addObjectByType('wardrobe', { x: 4.9, y: 0.14, z: 0.5, rot: 90 });
+
+      // Exterior: Pool, Tree, Dog
+      addObjectByType('pool', { name: 'Piscina Moderna', x: 2.2, y: 0.02, z: 8.8, w: 5.2, h: 0.25, d: 3.2 });
+      addObjectByType('tree', { name: 'Árbol Jardín', x: -6.2, y: 0, z: 7.2 });
+      addObjectByType('palm', { name: 'Palmera Piscina', x: 6.2, y: 0, z: 8.2 });
+      addObjectByType('dog', { name: 'Max (Perro)', x: -2.2, y: 0.1, z: 6.8, rot: 35, color: '#b45309' });
+
+      document.getElementById('project-name-input').value = appState.projectName;
+      updateFloorSelect();
+      historyStack = [];
+      historyIndex = -1;
+      pushHistory();
+      syncAll();
+      showToast('🏠 Casa Moderna Demo cargada');
+    }
+
+    // =========================================================================
+    // STORAGE (LOCALSTORAGE)
+    // =========================================================================
+    function getSavedProjects() {
+      try { return JSON.parse(localStorage.getItem(STORAGE_KEY_PROJECTS)) || {}; }
+      catch { return {}; }
+    }
+    function autoSave() {
+      try {
+        const projects = getSavedProjects();
+        appState.projectName = document.getElementById('project-name-input').value.trim() || 'Sin nombre';
+        projects[appState.projectId] = {
+          id: appState.projectId,
+          name: appState.projectName,
+          updatedAt: new Date().toISOString(),
+          floors: appState.floors,
+          objects: appState.objects,
+          customPrices: appState.customPrices
+        };
+        localStorage.setItem(STORAGE_KEY_PROJECTS, JSON.stringify(projects));
+        localStorage.setItem(STORAGE_KEY_ACTIVE, appState.projectId);
+      } catch (e) { console.warn('AutoSave error:', e); }
+    }
+    function saveCurrentProject(notify = false) {
+      autoSave();
+      if (notify) showToast(`💾 Proyecto "${appState.projectName}" guardado`);
+    }
+    function newProject() {
+      appState.projectId = 'proj_' + Date.now().toString(36);
+      appState.projectName = 'Nuevo Proyecto';
+      appState.floors = [1];
+      appState.activeFloor = 1;
+      appState.objects = [];
+      appState.selectedId = null;
+      document.getElementById('project-name-input').value = appState.projectName;
+      updateFloorSelect();
+      historyStack = []; historyIndex = -1;
+      pushHistory();
+      syncAll();
+      showToast('📄 Nuevo proyecto creado');
+    }
+    function openProjectsModal() {
+      const list = document.getElementById('projects-list');
+      const projects = Object.values(getSavedProjects()).sort((a, b) => (b.updatedAt || '').localeCompare(a.updatedAt || ''));
+      list.innerHTML = projects.length === 0
+        ? '<p class="text-xs text-cad-muted text-center py-6">No hay proyectos guardados aún.</p>'
+        : projects.map(p => `
+          <div class="flex items-center justify-between p-2.5 rounded-lg bg-cad-bg border border-cad-border hover:border-blue-500/60">
+            <div>
+              <div class="text-xs font-semibold text-white">${p.name}</div>
+              <div class="text-[10px] text-cad-muted">${(p.objects || []).length} objetos • ${new Date(p.updatedAt).toLocaleString()}</div>
+            </div>
+            <div class="flex gap-1.5">
+              <button onclick="loadProject('${p.id}')" class="cad-btn text-[11px] py-1 px-2">Abrir</button>
+              <button onclick="deleteProject('${p.id}')" class="cad-btn cad-btn-danger text-[11px] py-1 px-2">🗑️</button>
+            </div>
+          </div>
+        `).join('');
+      document.getElementById('projects-modal').classList.remove('hidden');
+    }
+    function loadProject(id) {
+      const p = getSavedProjects()[id];
+      if (!p) return;
+      appState.projectId = p.id;
+      appState.projectName = p.name;
+      appState.floors = p.floors || [1];
+      appState.activeFloor = appState.floors[0] || 1;
+      appState.objects = p.objects || [];
+      appState.customPrices = p.customPrices || {};
+      appState.selectedId = null;
+      document.getElementById('project-name-input').value = appState.projectName;
+      updateFloorSelect();
+      historyStack = []; historyIndex = -1;
+      pushHistory();
+      syncAll();
+      closeModal('projects-modal');
+      showToast(`📂 Abierto: ${p.name}`);
+    }
+    function deleteProject(id) {
+      const projects = getSavedProjects();
+      delete projects[id];
+      localStorage.setItem(STORAGE_KEY_PROJECTS, JSON.stringify(projects));
+      openProjectsModal();
+      showToast('🗑️ Proyecto eliminado');
+    }
+    function closeModal(id) {
+      document.getElementById(id).classList.add('hidden');
+    }
+
+    // Export / Import JSON & PNG
+    function exportJSON() {
+      const data = JSON.stringify({
+        app: 'ArchiStudio 3D PRO',
+        name: appState.projectName,
+        floors: appState.floors,
+        objects: appState.objects,
+        customPrices: appState.customPrices
+      }, null, 2);
+      const blob = new Blob([data], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `${appState.projectName.replace(/\s+/g, '_')}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast('⬇️ Proyecto exportado en JSON');
+    }
+    function importJSON(evt) {
+      const file = evt.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = e => {
+        try {
+          const parsed = JSON.parse(e.target.result);
+          if (!Array.isArray(parsed.objects)) throw new Error('Formato inválido');
+          appState.projectId = 'imp_' + Date.now().toString(36);
+          appState.projectName = parsed.name || 'Proyecto Importado';
+          appState.floors = parsed.floors || [1];
+          appState.activeFloor = 1;
+          appState.objects = parsed.objects;
+          appState.customPrices = parsed.customPrices || {};
+          appState.selectedId = null;
+          document.getElementById('project-name-input').value = appState.projectName;
+          updateFloorSelect();
+          pushHistory();
+          syncAll();
+          showToast('⬆️ Proyecto JSON importado');
+        } catch (err) {
+          showToast('❌ Error al importar JSON');
+        }
+      };
+      reader.readAsText(file);
+      evt.target.value = '';
+    }
+    function exportPNG() {
+      if (renderer && appState.viewMode !== '2d') {
+        renderer.render(scene, camera);
+        const a = document.createElement('a');
+        a.href = renderer.domElement.toDataURL('image/png');
+        a.download = `${appState.projectName.replace(/\s+/g, '_')}_3D.png`;
+        a.click();
+        showToast('📸 Captura 3D exportada en PNG');
+      } else {
+        const c = document.getElementById('canvas2d');
+        const a = document.createElement('a');
+        a.href = c.toDataURL('image/png');
+        a.download = `${appState.projectName.replace(/\s+/g, '_')}_2D.png`;
+        a.click();
+        showToast('📸 Captura 2D exportada en PNG');
+      }
+    }
+
+    // =========================================================================
+    // UI CONTROLS (PANELS, VIEWS, FLOORS, UNITS, BUDGET)
+    // =========================================================================
+    function togglePanel(side) {
+      const panel = document.getElementById(side + '-panel');
+      const btnShow = document.getElementById('btn-show-' + side);
+      const isHidden = panel.classList.contains('hidden');
+      if (isHidden) {
+        panel.classList.remove('hidden');
+        btnShow.classList.add('hidden');
+      } else {
+        panel.classList.add('hidden');
+        btnShow.classList.remove('hidden');
+      }
+      setTimeout(resizeViewports, 50);
+    }
+
+    function setViewMode(mode) {
+      appState.viewMode = mode;
+      const w2 = document.getElementById('viewport2d-wrap');
+      const w3 = document.getElementById('viewport3d-wrap');
+      ['2d', 'split', '3d'].forEach(m => {
+        document.getElementById('view-btn-' + m).classList.toggle('active', m === mode);
+      });
+      if (mode === '2d') {
+        w2.classList.remove('hidden'); w3.classList.add('hidden');
+      } else if (mode === '3d') {
+        w2.classList.add('hidden'); w3.classList.remove('hidden');
+      } else {
+        w2.classList.remove('hidden'); w3.classList.remove('hidden');
+      }
+      setTimeout(resizeViewports, 30);
+    }
+
+    function setUnit(u) {
+      appState.unit = u;
+      renderProperties();
+      draw2D();
+    }
+    function toggleSnap() {
+      appState.snap = !appState.snap;
+      document.getElementById('btn-snap').classList.toggle('active', appState.snap);
+      showToast(appState.snap ? '🧲 Snap a cuadrícula activado' : 'Snap desactivado');
+    }
+    function setActiveFloor(f) {
+      appState.activeFloor = f;
+      syncAll();
+    }
+    function addNewFloor() {
+      const next = Math.max(...appState.floors) + 1;
+      appState.floors.push(next);
+      appState.activeFloor = next;
+      updateFloorSelect();
+      syncAll();
+      showToast(`🏢 Planta ${next} creada`);
+    }
+    function updateFloorSelect() {
+      const sel = document.getElementById('floor-select');
+      sel.innerHTML = appState.floors.map(f => `<option value="${f}" ${f === appState.activeFloor ? 'selected' : ''}>Planta ${f}</option>`).join('');
+    }
+
+    // Budget Modal
+    function openBudgetModal() {
+      const tbody = document.getElementById('budget-tbody');
+      const groups = {};
+      let totalArea = 0;
+      appState.objects.forEach(o => {
+        if (o.type === 'floor') totalArea += o.w * o.d;
+        const key = o.type;
+        if (!groups[key]) {
+          groups[key] = { type: o.type, name: o.name, cat: o.cat, count: 0, area: 0, defaultPrice: o.price || 0 };
+        }
+        groups[key].count++;
+        groups[key].area += (o.w * o.d);
+      });
+
+      let grandTotal = 0;
+      tbody.innerHTML = Object.values(groups).map(g => {
+        const unitPrice = appState.customPrices[g.type] !== undefined ? appState.customPrices[g.type] : g.defaultPrice;
+        const sub = unitPrice * g.count;
+        grandTotal += sub;
+        return `
+          <tr class="border-b border-cad-border/60 hover:bg-cad-bg/40">
+            <td class="py-2 pr-2 font-medium text-white">${g.name}</td>
+            <td class="py-2 px-2 text-cad-muted uppercase text-[10px]">${g.cat}</td>
+            <td class="py-2 px-2 text-right font-mono">${g.count}</td>
+            <td class="py-2 px-2 text-right font-mono text-slate-300">${g.area.toFixed(2)} m²</td>
+            <td class="py-2 px-2 text-right">
+              <input type="number" min="0" step="10" value="${unitPrice}"
+                onchange="updateCustomPrice('${g.type}', this.value)"
+                class="cad-input w-24 text-right font-mono" />
+            </td>
+            <td class="py-2 pl-2 text-right font-mono text-emerald-300">$${sub.toFixed(2)}</td>
+          </tr>
+        `;
+      }).join('');
+      document.getElementById('budget-area').textContent = `${totalArea.toFixed(2)} m²`;
+      document.getElementById('budget-total').textContent = `$${grandTotal.toFixed(2)}`;
+      document.getElementById('budget-modal').classList.remove('hidden');
+    }
+    function updateCustomPrice(type, val) {
+      appState.customPrices[type] = Math.max(0, parseFloat(val) || 0);
+      autoSave();
+      openBudgetModal();
+    }
+
+    // =========================================================================
+    // CATALOG & LAYERS RENDERING
+    // =========================================================================
+    function renderCategoryTabs() {
+      const container = document.getElementById('category-tabs');
+      container.innerHTML = CATEGORIES.map(c => `
+        <button onclick="activeCategory='${c.id}'; renderCategoryTabs(); renderCatalog();"
+          class="px-2 py-1 rounded text-[11px] font-medium border transition ${activeCategory === c.id ? 'bg-blue-600 border-blue-500 text-white' : 'bg-cad-panel2 border-cad-border text-slate-300 hover:border-blue-500/60'}">
+          ${c.label}
+        </button>
+      `).join('');
+    }
+
+    function renderCatalog() {
+      const box = document.getElementById('catalog-content');
+      const q = (document.getElementById('catalog-search').value || '').toLowerCase().trim();
+
+      if (activeCategory === 'capas' && !q) {
+        const layerNames = {
+          construccion: '🏗️ Estructuras y Paredes',
+          muebles: '🛋️ Sala y Comedor',
+          dormitorio: '🛏️ Dormitorios',
+          cocina: '🍳 Cocina y Baños',
+          exterior: '🌳 Exteriores y Jardín',
+          mascotas: '🐾 Mascotas y Seres Vivos'
+        };
+        box.innerHTML = Object.keys(layerNames).map(k => `
+          <label class="flex items-center justify-between p-2 rounded-lg bg-cad-bg border border-cad-border cursor-pointer hover:border-blue-500/50">
+            <span class="text-xs text-slate-200">${layerNames[k]}</span>
+            <input type="checkbox" ${appState.layersVisible[k] ? 'checked' : ''}
+              onchange="appState.layersVisible['${k}']=this.checked; syncAll();"
+              class="accent-blue-500 w-4 h-4" />
+          </label>
+        `).join('');
+        return;
+      }
+
+      if (activeCategory === 'materiales' && !q) {
+        box.innerHTML = `<p class="text-[11px] text-cad-muted px-1 mb-1">Selecciona un objeto y haz clic en un material para aplicarlo:</p>` +
+          MATERIALS.map(m => `
+            <button onclick="applyMaterialToSelected('${m.id}')"
+              class="w-full flex items-center gap-2.5 p-2 rounded-lg bg-cad-bg border border-cad-border hover:border-blue-500 text-left transition">
+              <span class="w-6 h-6 rounded border border-white/20 shrink-0" style="background:${m.color}"></span>
+              <div class="min-w-0">
+                <div class="text-xs font-medium text-white truncate">${m.name}</div>
+                <div class="text-[10px] text-cad-muted font-mono">Rug: ${m.roughness} • Met: ${m.metalness}</div>
+              </div>
+            </button>
+          `).join('');
+        return;
+      }
+
+      const items = CATALOG_ITEMS.filter(i => {
+        if (q) return i.name.toLowerCase().includes(q) || i.cat.toLowerCase().includes(q);
+        return i.cat === activeCategory;
+      });
+
+      if (items.length === 0) {
+        box.innerHTML = '<p class="text-xs text-cad-muted text-center py-6">No se encontraron elementos.</p>';
+        return;
+      }
+
+      box.innerHTML = items.map(i => `
+        <button onclick="spawnCatalogItem('${i.type}')"
+          class="w-full flex items-center gap-2.5 p-2 rounded-lg bg-cad-bg border border-cad-border hover:border-blue-500 hover:bg-cad-panel2 text-left transition group">
+          <span class="text-lg w-7 text-center shrink-0">${i.icon}</span>
+          <div class="min-w-0 flex-1">
+            <div class="text-xs font-medium text-white truncate group-hover:text-blue-300">${i.name}</div>
+            <div class="text-[10px] text-cad-muted font-mono">${i.w}×${i.d}×${i.h}m</div>
+          </div>
+          <span class="text-[10px] text-blue-400 font-semibold">+</span>
+        </button>
+      `).join('');
+    }
+
+    function spawnCatalogItem(type) {
+      const obj = addObjectByType(type, {
+        x: snapVal((Math.random() - 0.5) * 2),
+        y: type.startsWith('roof') ? appState.floorHeight : (type.startsWith('win_') ? 0.9 : 0),
+        z: snapVal((Math.random() - 0.5) * 2),
+        floor: appState.activeFloor
+      });
+      if (obj) {
+        appState.selectedId = obj.id;
+        pushHistory();
+        syncAll();
+        showToast(`➕ ${obj.name} agregado`);
+      }
+    }
+
+    function applyMaterialToSelected(matId) {
+      const obj = appState.objects.find(o => o.id === appState.selectedId);
+      if (!obj) return showToast('Primero selecciona un objeto');
+      const m = MATERIALS.find(x => x.id === matId);
+      if (!m) return;
+      obj.mat = m.id;
+      obj.color = m.color;
+      obj.roughness = m.roughness;
+      obj.metalness = m.metalness;
+      obj.opacity = m.opacity !== undefined ? m.opacity : 1;
+      pushHistory();
+      syncAll();
+      showToast(`🎨 Material "${m.name}" aplicado`);
+    }
+
+    // =========================================================================
+    // PROPERTIES PANEL
+    // =========================================================================
+    function renderProperties() {
+      const box = document.getElementById('properties-content');
+      const obj = appState.objects.find(o => o.id === appState.selectedId);
+      if (!obj) {
+        box.innerHTML = `
+          <div class="text-center text-cad-muted py-12">
+            <div class="text-3xl mb-2">🖱️</div>
+            <p class="font-medium text-slate-300">Ningún objeto seleccionado</p>
+            <p class="mt-1 text-[11px]">Haz clic en cualquier elemento en 2D o 3D para editar sus medidas, material, color y posición.</p>
+          </div>`;
+        return;
+      }
+
+      const u = appState.unit;
+      const favSwatches = appState.favoriteColors.map(c =>
+        `<button onclick="updateSelectedProp('color','${c}')" class="w-5 h-5 rounded border border-white/20" style="background:${c}" title="${c}"></button>`
+      ).join('');
+
+      box.innerHTML = `
+        <div class="space-y-3">
+          <div>
+            <label class="text-[10px] uppercase tracking-wider text-cad-muted">Nombre</label>
+            <input type="text" value="${obj.name}" onchange="updateSelectedProp('name', this.value)" class="cad-input w-full mt-0.5" />
+          </div>
+          <div class="grid grid-cols-2 gap-2 text-[11px]">
+            <div class="bg-cad-bg p-1.5 rounded border border-cad-border">
+              <span class="text-cad-muted block text-[9px] uppercase">Categoría</span>
+              <span class="text-white font-medium capitalize">${obj.cat}</span>
+            </div>
+            <div class="bg-cad-bg p-1.5 rounded border border-cad-border">
+              <span class="text-cad-muted block text-[9px] uppercase">Planta</span>
+              <select onchange="updateSelectedProp('floor', Number(this.value))" class="bg-transparent text-white font-medium outline-none w-full">
+                ${appState.floors.map(f => `<option value="${f}" ${obj.floor === f ? 'selected' : ''}>Planta ${f}</option>`).join('')}
+              </select>
+            </div>
+          </div>
+
+          <!-- Dimensions -->
+          <div class="border-t border-cad-border pt-2">
+            <div class="text-[10px] uppercase tracking-wider text-blue-400 font-semibold mb-1.5">Dimensiones (${u})</div>
+            <div class="grid grid-cols-3 gap-1.5">
+              <div>
+                <label class="text-[10px] text-cad-muted">Ancho</label>
+                <input type="number" step="${u === 'cm' ? '5' : '0.05'}" value="${toInputUnit(obj.w)}"
+                  onchange="updateSelectedProp('w', Math.max(0.05, fromInputUnit(this.value)))" class="cad-input w-full font-mono" />
+              </div>
+              <div>
+                <label class="text-[10px] text-cad-muted">Alto</label>
+                <input type="number" step="${u === 'cm' ? '5' : '0.05'}" value="${toInputUnit(obj.h)}"
+                  onchange="updateSelectedProp('h', Math.max(0.02, fromInputUnit(this.value)))" class="cad-input w-full font-mono" />
+              </div>
+              <div>
+                <label class="text-[10px] text-cad-muted">Prof.</label>
+                <input type="number" step="${u === 'cm' ? '5' : '0.05'}" value="${toInputUnit(obj.d)}"
+                  onchange="updateSelectedProp('d', Math.max(0.05, fromInputUnit(this.value)))" class="cad-input w-full font-mono" />
+              </div>
+            </div>
+            <div class="text-[10px] text-emerald-300 font-mono mt-1">Superficie base: ${(obj.w * obj.d).toFixed(2)} m²</div>
+          </div>
+
+          <!-- Position & Rotation -->
+          <div class="border-t border-cad-border pt-2">
+            <div class="text-[10px] uppercase tracking-wider text-cyan-400 font-semibold mb-1.5">Posición y Rotación</div>
+            <div class="grid grid-cols-3 gap-1.5 mb-2">
+              <div>
+                <label class="text-[10px] text-cad-muted">X (${u})</label>
+                <input type="number" step="${u === 'cm' ? '10' : '0.1'}" value="${toInputUnit(obj.x)}"
+                  onchange="updateSelectedProp('x', fromInputUnit(this.value))" class="cad-input w-full font-mono" />
+              </div>
+              <div>
+                <label class="text-[10px] text-cad-muted">Y (${u})</label>
+                <input type="number" step="${u === 'cm' ? '10' : '0.1'}" value="${toInputUnit(obj.y)}"
+                  onchange="updateSelectedProp('y', fromInputUnit(this.value))" class="cad-input w-full font-mono" />
+              </div>
+              <div>
+                <label class="text-[10px] text-cad-muted">Z (${u})</label>
+                <input type="number" step="${u === 'cm' ? '10' : '0.1'}" value="${toInputUnit(obj.z)}"
+                  onchange="updateSelectedProp('z', fromInputUnit(this.value))" class="cad-input w-full font-mono" />
+              </div>
+            </div>
+            <div>
+              <div class="flex justify-between text-[10px] text-cad-muted">
+                <span>Rotación Y</span>
+                <span class="font-mono text-white">${Math.round(obj.rot)}°</span>
+              </div>
+              <input type="range" min="0" max="360" step="5" value="${obj.rot}"
+                oninput="updateSelectedProp('rot', Number(this.value), false)"
+                onchange="pushHistory()"
+                class="w-full accent-blue-500 mt-1" />
+            </div>
+          </div>
+
+          <!-- Color & Material -->
+          <div class="border-t border-cad-border pt-2 space-y-2">
+            <div class="text-[10px] uppercase tracking-wider text-amber-400 font-semibold">Color y Material</div>
+            <div class="flex items-center gap-2">
+              <input type="color" value="${obj.color}" onchange="updateSelectedProp('color', this.value)"
+                class="w-9 h-7 rounded cursor-pointer bg-transparent border border-cad-border" />
+              <input type="text" value="${obj.color}" onchange="updateSelectedProp('color', this.value)"
+                class="cad-input flex-1 font-mono" />
+              <button onclick="saveFavColor('${obj.color}')" class="cad-btn px-2 py-1" title="Guardar color en favoritos">★</button>
+            </div>
+            <div class="flex flex-wrap gap-1">${favSwatches}</div>
+            <div>
+              <label class="text-[10px] text-cad-muted">Material / Textura</label>
+              <select onchange="applyMaterialToSelected(this.value)" class="cad-input w-full mt-0.5">
+                ${MATERIALS.map(m => `<option value="${m.id}" ${obj.mat === m.id ? 'selected' : ''}>${m.name}</option>`).join('')}
+              </select>
+            </div>
+            <div class="space-y-1.5">
+              <div>
+                <div class="flex justify-between text-[10px] text-cad-muted"><span>Rugosidad</span><span class="font-mono">${Number(obj.roughness).toFixed(2)}</span></div>
+                <input type="range" min="0" max="1" step="0.05" value="${obj.roughness}"
+                  oninput="updateSelectedProp('roughness', Number(this.value), false)" class="w-full accent-blue-500" />
+              </div>
+              <div>
+                <div class="flex justify-between text-[10px] text-cad-muted"><span>Brillo / Metalness</span><span class="font-mono">${Number(obj.metalness).toFixed(2)}</span></div>
+                <input type="range" min="0" max="1" step="0.05" value="${obj.metalness}"
+                  oninput="updateSelectedProp('metalness', Number(this.value), false)" class="w-full accent-blue-500" />
+              </div>
+              <div>
+                <div class="flex justify-between text-[10px] text-cad-muted"><span>Opacidad</span><span class="font-mono">${Number(obj.opacity).toFixed(2)}</span></div>
+                <input type="range" min="0.1" max="1" step="0.05" value="${obj.opacity}"
+                  oninput="updateSelectedProp('opacity', Number(this.value), false)" class="w-full accent-blue-500" />
+              </div>
+            </div>
+          </div>
+
+          <!-- Actions -->
+          <div class="border-t border-cad-border pt-2 grid grid-cols-2 gap-1.5">
+            <button onclick="duplicateSelected()" class="cad-btn text-[11px]">📋 Duplicar</button>
+            <button onclick="updateSelectedProp('locked', !${obj.locked})" class="cad-btn text-[11px]">${obj.locked ? '🔓 Desbloquear' : '🔒 Bloquear'}</button>
+            <button onclick="updateSelectedProp('hidden', !${obj.hidden})" class="cad-btn text-[11px]">${obj.hidden ? '👁️ Mostrar' : '🙈 Ocultar'}</button>
+            <button onclick="deleteSelected()" class="cad-btn cad-btn-danger text-[11px]">🗑️ Eliminar</button>
+          </div>
+        </div>
+      `;
+    }
+
+    function updateSelectedProp(prop, val, saveHist = true) {
+      const obj = appState.objects.find(o => o.id === appState.selectedId);
+      if (!obj) return;
+      obj[prop] = val;
+      if (saveHist) pushHistory();
+      syncAll();
+    }
+    function saveFavColor(c) {
+      if (!appState.favoriteColors.includes(c)) {
+        appState.favoriteColors.unshift(c);
+        if (appState.favoriteColors.length > 14) appState.favoriteColors.pop();
+        localStorage.setItem(STORAGE_KEY_FAVCOLORS, JSON.stringify(appState.favoriteColors));
+        renderProperties();
+        showToast('★ Color guardado en favoritos');
+      }
+    }
+    function duplicateSelected() {
+      const obj = appState.objects.find(o => o.id === appState.selectedId);
+      if (!obj) return;
+      const copy = { ...obj, id: uid(), name: obj.name + ' (Copia)', x: obj.x + 0.6, z: obj.z + 0.6, locked: false };
+      appState.objects.push(copy);
+      appState.selectedId = copy.id;
+      pushHistory();
+      syncAll();
+      showToast('📋 Objeto duplicado');
+    }
+    function deleteSelected() {
+      const idx = appState.objects.findIndex(o => o.id === appState.selectedId);
+      if (idx === -1) return;
+      const name = appState.objects[idx].name;
+      appState.objects.splice(idx, 1);
+      appState.selectedId = null;
+      pushHistory();
+      syncAll();
+      showToast(`🗑️ ${name} eliminado`);
+    }
+
+    // =========================================================================
+    // 2D CAD CANVAS ENGINE
+    // =========================================================================
+    const canvas2d = document.getElementById('canvas2d');
+    const ctx2d = canvas2d.getContext('2d');
+
+    function worldToScreen2D(x, z) {
+      return {
+        sx: canvas2d.width / 2 + view2d.offsetX + x * view2d.scale,
+        sy: canvas2d.height / 2 + view2d.offsetY + z * view2d.scale
+      };
+    }
+    function screenToWorld2D(sx, sy) {
+      return {
+        x: (sx - canvas2d.width / 2 - view2d.offsetX) / view2d.scale,
+        z: (sy - canvas2d.height / 2 - view2d.offsetY) / view2d.scale
+      };
+    }
+    function reset2DView() {
+      view2d.offsetX = 0; view2d.offsetY = -40; view2d.scale = 30;
+      draw2D();
+    }
+    function toggleMeasureTool() {
+      view2d.measureMode = !view2d.measureMode;
+      view2d.measureStart = null;
+      view2d.measureEnd = null;
+      document.getElementById('btn-measure-2d').classList.toggle('active', view2d.measureMode);
+      showToast(view2d.measureMode ? '📏 Haz clic en dos puntos en 2D para medir' : 'Medición desactivada');
+      draw2D();
+    }
+
+    function draw2D() {
+      const w = canvas2d.width, h = canvas2d.height;
+      ctx2d.clearRect(0, 0, w, h);
+
+      // Background
+      ctx2d.fillStyle = '#0c111a';
+      ctx2d.fillRect(0, 0, w, h);
+
+      // Grid
+      const step = view2d.scale;
+      const ox = (w / 2 + view2d.offsetX) % step;
+      const oy = (h / 2 + view2d.offsetY) % step;
+      ctx2d.strokeStyle = 'rgba(51, 65, 85, 0.35)';
+      ctx2d.lineWidth = 1;
+      ctx2d.beginPath();
+      for (let x = ox; x < w; x += step) { ctx2d.moveTo(x, 0); ctx2d.lineTo(x, h); }
+      for (let y = oy; y < h; y += step) { ctx2d.moveTo(0, y); ctx2d.lineTo(w, y); }
+      ctx2d.stroke();
+
+      // Origin axes
+      const origin = worldToScreen2D(0, 0);
+      ctx2d.strokeStyle = 'rgba(59, 130, 246, 0.45)';
+      ctx2d.lineWidth = 1.5;
+      ctx2d.beginPath();
+      ctx2d.moveTo(0, origin.sy); ctx2d.lineTo(w, origin.sy);
+      ctx2d.moveTo(origin.sx, 0); ctx2d.lineTo(origin.sx, h);
+      ctx2d.stroke();
+
+      // Draw objects for active floor
+      let totalFloorArea = 0;
+      const floorObjs = appState.objects.filter(o =>
+        o.floor === appState.activeFloor &&
+        !o.hidden &&
+        appState.layersVisible[o.cat] !== false
+      );
+
+      // Sort: floors first, then roofs last (translucent)
+      floorObjs.sort((a, b) => {
+        if (a.type === 'floor') return -1;
+        if (b.type === 'floor') return 1;
+        if (a.type.startsWith('roof')) return 1;
+        if (b.type.startsWith('roof')) return -1;
+        return 0;
+      });
+
+      floorObjs.forEach(o => {
+        if (o.type === 'floor') totalFloorArea += o.w * o.d;
+        const pos = worldToScreen2D(o.x, o.z);
+        const pw = o.w * view2d.scale;
+        const pd = o.d * view2d.scale;
+        const isSel = o.id === appState.selectedId;
+
+        ctx2d.save();
+        ctx2d.translate(pos.sx, pos.sy);
+        ctx2d.rotate((-o.rot * Math.PI) / 180);
+
+        // Fill
+        ctx2d.globalAlpha = o.type.startsWith('roof') ? 0.18 : (o.type === 'floor' ? 0.5 : 0.85);
+        ctx2d.fillStyle = o.color;
+        if (o.type === 'col_round' || o.type === 'tree' || o.type === 'palm' || o.type === 'fountain') {
+          ctx2d.beginPath();
+          ctx2d.ellipse(0, 0, pw / 2, pd / 2, 0, 0, Math.PI * 2);
+          ctx2d.fill();
+          ctx2d.globalAlpha = 1;
+          ctx2d.strokeStyle = isSel ? '#38bdf8' : 'rgba(255,255,255,0.45)';
+          ctx2d.lineWidth = isSel ? 2.5 : 1;
+          ctx2d.stroke();
+        } else {
+          ctx2d.fillRect(-pw / 2, -pd / 2, pw, pd);
+          ctx2d.globalAlpha = 1;
+          ctx2d.strokeStyle = isSel ? '#38bdf8' : 'rgba(255,255,255,0.45)';
+          ctx2d.lineWidth = isSel ? 2.5 : 1;
+          ctx2d.strokeRect(-pw / 2, -pd / 2, pw, pd);
+        }
+
+        // Labels & Dimensions
+        if (view2d.scale > 18 && o.type !== 'floor') {
+          ctx2d.fillStyle = '#ffffff';
+          ctx2d.font = '500 10px Inter, sans-serif';
+          ctx2d.textAlign = 'center';
+          ctx2d.textBaseline = 'middle';
+          if (pw > 36 && pd > 16) {
+            ctx2d.fillText(o.name, 0, -4);
+            ctx2d.fillStyle = '#bae6fd';
+            ctx2d.font = '9px JetBrains Mono, monospace';
+            ctx2d.fillText(`${fmtLen(o.w)}×${fmtLen(o.d)}`, 0, 8);
+          }
+        }
+        ctx2d.restore();
+      });
+
+      // Measure tool overlay
+      if (view2d.measureMode && view2d.measureStart && view2d.measureEnd) {
+        const s1 = worldToScreen2D(view2d.measureStart.x, view2d.measureStart.z);
+        const s2 = worldToScreen2D(view2d.measureEnd.x, view2d.measureEnd.z);
+        const dist = Math.hypot(view2d.measureEnd.x - view2d.measureStart.x, view2d.measureEnd.z - view2d.measureStart.z);
+        ctx2d.strokeStyle = '#facc15';
+        ctx2d.lineWidth = 2;
+        ctx2d.setLineDash([6, 4]);
+        ctx2d.beginPath(); ctx2d.moveTo(s1.sx, s1.sy); ctx2d.lineTo(s2.sx, s2.sy); ctx2d.stroke();
+        ctx2d.setLineDash([]);
+        ctx2d.fillStyle = '#0f172a';
+        const mx = (s1.sx + s2.sx) / 2, my = (s1.sy + s2.sy) / 2;
+        ctx2d.fillRect(mx - 36, my - 10, 72, 20);
+        ctx2d.fillStyle = '#facc15';
+        ctx2d.font = 'bold 11px JetBrains Mono, monospace';
+        ctx2d.textAlign = 'center';
+        ctx2d.textBaseline = 'middle';
+        ctx2d.fillText(fmtLen(dist), mx, my);
+      }
+
+      document.getElementById('room-area-badge').textContent = `Superficie construida: ${totalFloorArea.toFixed(2)} m²`;
+    }
+
+    function pickObject2D(sx, sy) {
+      const world = screenToWorld2D(sx, sy);
+      const candidates = appState.objects.filter(o => o.floor === appState.activeFloor && !o.hidden && appState.layersVisible[o.cat] !== false);
+      // Reverse order so top items are picked first, floors last
+      candidates.sort((a, b) => (a.type === 'floor' ? -1 : 1)).reverse();
+      for (const o of candidates) {
+        if (Math.abs(world.x - o.x) <= o.w / 2 + 0.15 && Math.abs(world.z - o.z) <= o.d / 2 + 0.15) {
+          return o;
+        }
+      }
+      return null;
+    }
+
+    canvas2d.addEventListener('pointerdown', e => {
+      const rect = canvas2d.getBoundingClientRect();
+      const sx = e.clientX - rect.left, sy = e.clientY - rect.top;
+      const world = screenToWorld2D(sx, sy);
+
+      if (view2d.measureMode) {
+        if (!view2d.measureStart) view2d.measureStart = { x: world.x, z: world.z };
+        else { view2d.measureEnd = { x: world.x, z: world.z }; }
+        draw2D();
+        return;
+      }
+
+      if (e.button === 1 || e.button === 2) {
+        view2d.isPanning = true;
+        view2d.dragStartX = e.clientX - view2d.offsetX;
+        view2d.dragStartY = e.clientY - view2d.offsetY;
+        return;
+      }
+
+      const hit = pickObject2D(sx, sy);
+      if (hit) {
+        appState.selectedId = hit.id;
+        if (!hit.locked) {
+          view2d.isDragging = true;
+          view2d.dragStartX = world.x;
+          view2d.dragStartY = world.z;
+          view2d.dragObjStartX = hit.x;
+          view2d.dragObjStartZ = hit.z;
+        }
+        renderProperties();
+        sync3DSelection();
+        draw2D();
+      } else {
+        appState.selectedId = null;
+        view2d.isPanning = true;
+        view2d.dragStartX = e.clientX - view2d.offsetX;
+        view2d.dragStartY = e.clientY - view2d.offsetY;
+        renderProperties();
+        sync3DSelection();
+        draw2D();
+      }
+    });
+
+    canvas2d.addEventListener('pointermove', e => {
+      const rect = canvas2d.getBoundingClientRect();
+      const sx = e.clientX - rect.left, sy = e.clientY - rect.top;
+      const world = screenToWorld2D(sx, sy);
+      document.getElementById('status-2d-coords').textContent = `X: ${fmtLen(world.x)} Z: ${fmtLen(world.z)}`;
+
+      if (view2d.measureMode && view2d.measureStart && !view2d.isDragging) {
+        view2d.measureEnd = { x: world.x, z: world.z };
+        draw2D();
+        return;
+      }
+      if (view2d.isPanning) {
+        view2d.offsetX = e.clientX - view2d.dragStartX;
+        view2d.offsetY = e.clientY - view2d.dragStartY;
+        draw2D();
+        return;
+      }
+      if (view2d.isDragging && appState.selectedId) {
+        const obj = appState.objects.find(o => o.id === appState.selectedId);
+        if (obj && !obj.locked) {
+          obj.x = snapVal(view2d.dragObjStartX + (world.x - view2d.dragStartX));
+          obj.z = snapVal(view2d.dragObjStartZ + (world.z - view2d.dragStartY));
+          const m = meshMap.get(obj.id);
+          if (m) m.position.set(obj.x, obj.y + (obj.floor - 1) * appState.floorHeight, obj.z);
+          sync3DSelection();
+          draw2D();
+        }
+      }
+    });
+
+    window.addEventListener('pointerup', () => {
+      if (view2d.isDragging) {
+        view2d.isDragging = false;
+        pushHistory();
+        renderProperties();
+      }
+      view2d.isPanning = false;
+    });
+
+    canvas2d.addEventListener('wheel', e => {
+      e.preventDefault();
+      const factor = e.deltaY < 0 ? 1.12 : 0.89;
+      view2d.scale = Math.max(8, Math.min(140, view2d.scale * factor));
+      draw2D();
+    }, { passive: false });
+    canvas2d.addEventListener('contextmenu', e => e.preventDefault());
+
+    // =========================================================================
+    // THREE.JS 3D ENGINE
+    // =========================================================================
+    function init3D() {
+      const container = document.getElementById('viewport3d');
+      scene = new THREE.Scene();
+      scene.background = new THREE.Color('#1e293b');
+      scene.fog = new THREE.Fog('#1e293b', 40, 110);
+
+      camera = new THREE.PerspectiveCamera(45, Math.max(1, container.clientWidth) / Math.max(1, container.clientHeight), 0.1, 200);
+      camera.position.set(16, 14, 18);
+
+      renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+      renderer.setSize(container.clientWidth, container.clientHeight);
+      renderer.shadowMap.enabled = true;
+      renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+      container.appendChild(renderer.domElement);
+
+      controls = new THREE.OrbitControls(camera, renderer.domElement);
+      controls.enableDamping = true;
+      controls.dampingFactor = 0.07;
+      controls.maxPolarAngle = Math.PI / 2 - 0.02;
+      controls.target.set(0, 1.5, 1);
+
+      // Lights
+      hemiLight = new THREE.HemisphereLight(0xdbeafe, 0x334155, 0.7);
+      scene.add(hemiLight);
+
+      ambientLight = new THREE.AmbientLight(0xffffff, 0.35);
+      scene.add(ambientLight);
+
+      sunLight = new THREE.DirectionalLight(0xfffbeb, 1.15);
+      sunLight.position.set(18, 28, 16);
+      sunLight.castShadow = true;
+      sunLight.shadow.mapSize.width = 2048;
+      sunLight.shadow.mapSize.height = 2048;
+      sunLight.shadow.camera.near = 2;
+      sunLight.shadow.camera.far = 80;
+      const d = 22;
+      sunLight.shadow.camera.left = -d; sunLight.shadow.camera.right = d;
+      sunLight.shadow.camera.top = d; sunLight.shadow.camera.bottom = -d;
+      scene.add(sunLight);
+
+      // Interior warm light
+      const il = new THREE.PointLight(0xffedd5, 0.0, 16);
+      il.position.set(-2, 2.3, 1);
+      scene.add(il);
+      interiorLights.push(il);
+
+      // Ground
+      const gGeo = new THREE.PlaneGeometry(120, 120);
+      const gTex = getProceduralTexture('cesped');
+      if (gTex) gTex.repeat.set(24, 24);
+      const gMat = new THREE.MeshStandardMaterial({ color: 0x3f6212, map: gTex, roughness: 0.96, metalness: 0 });
+      groundMesh = new THREE.Mesh(gGeo, gMat);
+      groundMesh.rotation.x = -Math.PI / 2;
+      groundMesh.position.y = -0.02;
+      groundMesh.receiveShadow = true;
+      scene.add(groundMesh);
+
+      gridHelper3d = new THREE.GridHelper(40, 40, 0x3b82f6, 0x334155);
+      gridHelper3d.position.y = 0.005;
+      gridHelper3d.material.opacity = 0.25;
+      gridHelper3d.material.transparent = true;
+      scene.add(gridHelper3d);
+
+      raycaster = new THREE.Raycaster();
+      mouse3d = new THREE.Vector2();
+
+      renderer.domElement.addEventListener('pointerdown', onPointerDown3D);
+      setLightingMode('day');
+    }
+
+    function setLightingMode(mode) {
+      appState.lighting = mode;
+      if (mode === 'day') {
+        scene.background.set('#7dd3fc');
+        scene.fog.color.set('#bae6fd');
+        sunLight.color.set('#fffbeb');
+        sunLight.intensity = 1.25;
+        sunLight.position.set(18, 28, 16);
+        hemiLight.intensity = 0.7;
+        interiorLights.forEach(l => l.intensity = 0);
+      } else if (mode === 'sunset') {
+        scene.background.set('#fb923c');
+        scene.fog.color.set('#fdba74');
+        sunLight.color.set('#f97316');
+        sunLight.intensity = 1.1;
+        sunLight.position.set(-22, 10, 12);
+        hemiLight.intensity = 0.45;
+        interiorLights.forEach(l => l.intensity = 0.8);
+      } else {
+        scene.background.set('#090d16');
+        scene.fog.color.set('#090d16');
+        sunLight.color.set('#93c5fd');
+        sunLight.intensity = 0.22;
+        sunLight.position.set(-14, 20, -14);
+        hemiLight.intensity = 0.18;
+        interiorLights.forEach(l => l.intensity = 1.8);
+      }
+    }
+
+    function applyCameraPreset(preset) {
+      if (!preset) return;
+      if (preset === 'aerial') { camera.position.set(0, 26, 0.1); controls.target.set(0, 0, 1); }
+      else if (preset === 'front') { camera.position.set(0, 4, 20); controls.target.set(0, 1.5, 0); }
+      else if (preset === 'side') { camera.position.set(22, 5, 1); controls.target.set(0, 1.5, 1); }
+      else if (preset === 'interior') { camera.position.set(-3.5, 1.7, 3.2); controls.target.set(-1.5, 1.2, -1.5); }
+      else if (preset === 'iso') { camera.position.set(16, 14, 18); controls.target.set(0, 1.5, 1); }
+      controls.update();
+      document.getElementById('camera-preset').value = '';
+    }
+
+    function makeStdMat(obj, colorOverride = null, opacityOverride = null) {
+      const tex = getProceduralTexture(obj.mat);
+      const op = opacityOverride !== null ? opacityOverride : (obj.opacity !== undefined ? obj.opacity : 1);
+      return new THREE.MeshStandardMaterial({
+        color: new THREE.Color(colorOverride || obj.color),
+        map: tex || null,
+        roughness: obj.roughness !== undefined ? obj.roughness : 0.6,
+        metalness: obj.metalness !== undefined ? obj.metalness : 0.05,
+        transparent: op < 0.99,
+        opacity: op
+      });
+    }
+
+    // Build recognizable 3D compound meshes for each object
+    function buildObjectMesh(o) {
+      const group = new THREE.Group();
+      const mat = makeStdMat(o);
+
+      function box(bw, bh, bd, px = 0, py = bh / 2, pz = 0, customMat = mat) {
+        const m = new THREE.Mesh(new THREE.BoxGeometry(bw, bh, bd), customMat);
+        m.position.set(px, py, pz);
+        m.castShadow = true; m.receiveShadow = true;
+        group.add(m);
+        return m;
+      }
+
+      if (o.type === 'col_round') {
+        const m = new THREE.Mesh(new THREE.CylinderGeometry(o.w / 2, o.w / 2, o.h, 20), mat);
+        m.position.y = o.h / 2; m.castShadow = true; m.receiveShadow = true;
+        group.add(m);
+      } else if (o.type === 'roof_gable') {
+        const shape = new THREE.Shape();
+        shape.moveTo(-o.w / 2, 0);
+        shape.lineTo(0, o.h);
+        shape.lineTo(o.w / 2, 0);
+        shape.closePath();
+        const geo = new THREE.ExtrudeGeometry(shape, { depth: o.d, bevelEnabled: false });
+        geo.translate(0, 0, -o.d / 2);
+        const m = new THREE.Mesh(geo, mat);
+        m.castShadow = true; m.receiveShadow = true;
+        group.add(m);
+      } else if (o.type === 'roof_slope') {
+        const m = box(o.w, 0.22, o.d, 0, o.h / 2, 0);
+        m.rotation.z = -0.18;
+      } else if (o.type === 'pool') {
+        // Border frame
+        const borderMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.4 });
+        box(o.w + 0.4, o.h, 0.25, 0, o.h / 2, -o.d / 2 - 0.1, borderMat);
+        box(o.w + 0.4, o.h, 0.25, 0, o.h / 2, o.d / 2 + 0.1, borderMat);
+        box(0.25, o.h, o.d, -o.w / 2 - 0.1, o.h / 2, 0, borderMat);
+        box(0.25, o.h, o.d, o.w / 2 + 0.1, o.h / 2, 0, borderMat);
+        const water = box(o.w, o.h * 0.85, o.d, 0, o.h * 0.42, 0, makeStdMat(o, '#06b6d4', 0.82));
+        poolWaterMeshes.push(water);
+      } else if (o.type === 'tree' || o.type === 'palm') {
+        const trunkMat = new THREE.MeshStandardMaterial({ color: 0x7c4a21, roughness: 0.9 });
+        const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.22, o.h * 0.55, 10), trunkMat);
+        trunk.position.y = o.h * 0.275; trunk.castShadow = true;
+        group.add(trunk);
+        const leafMat = new THREE.MeshStandardMaterial({ color: o.color, roughness: 0.85 });
+        if (o.type === 'tree') {
+          const crown = new THREE.Mesh(new THREE.DodecahedronGeometry(o.w * 0.48, 0), leafMat);
+          crown.position.y = o.h * 0.72; crown.castShadow = true;
+          group.add(crown);
+        } else {
+          for (let i = 0; i < 6; i++) {
+            const frond = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.08, o.w * 0.65), leafMat);
+            frond.position.y = o.h * 0.58;
+            frond.rotation.y = (i * Math.PI) / 3;
+            frond.rotation.x = 0.45;
+            frond.translateZ(o.w * 0.25);
+            group.add(frond);
+          }
+        }
+      } else if (o.type === 'sofa3' || o.type === 'sofa_l') {
+        box(o.w, 0.38, o.d, 0, 0.19, 0);
+        box(o.w, 0.48, 0.2, 0, 0.58, -o.d / 2 + 0.1);
+        box(0.18, 0.42, o.d, -o.w / 2 + 0.09, 0.4, 0);
+        box(0.18, 0.42, o.d, o.w / 2 - 0.09, 0.4, 0);
+        if (o.type === 'sofa_l') {
+          box(0.9, 0.38, o.d * 0.9, o.w / 2 - 0.45, 0.19, o.d / 2 + 0.1);
+        }
+      } else if (o.type.startsWith('bed_')) {
+        const frameMat = new THREE.MeshStandardMaterial({ color: 0x5c3a21, roughness: 0.7 });
+        box(o.w, 0.26, o.d, 0, 0.13, 0, frameMat); // base
+        box(o.w, o.h, 0.12, 0, o.h / 2, -o.d / 2 + 0.06, frameMat); // headboard
+        box(o.w * 0.94, 0.26, o.d * 0.9, 0, 0.38, 0.04, mat); // mattress
+        const pilMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.9 });
+        box(o.w * 0.35, 0.12, 0.38, -o.w * 0.22, 0.54, -o.d / 2 + 0.32, pilMat);
+        box(o.w * 0.35, 0.12, 0.38, o.w * 0.22, 0.54, -o.d / 2 + 0.32, pilMat);
+      } else if (o.type === 'dining_table' || o.type === 'coffee_table' || o.type === 'desk') {
+        box(o.w, 0.06, o.d, 0, o.h - 0.03, 0);
+        const leg = 0.07;
+        box(leg, o.h, leg, -o.w / 2 + 0.1, o.h / 2, -o.d / 2 + 0.1);
+        box(leg, o.h, leg, o.w / 2 - 0.1, o.h / 2, -o.d / 2 + 0.1);
+        box(leg, o.h, leg, -o.w / 2 + 0.1, o.h / 2, o.d / 2 - 0.1);
+        box(leg, o.h, leg, o.w / 2 - 0.1, o.h / 2, o.d / 2 - 0.1);
+      } else if (o.type === 'chair' || o.type === 'office_chair') {
+        box(o.w, 0.06, o.d, 0, 0.45, 0);
+        box(o.w, 0.45, 0.06, 0, 0.68, -o.d / 2 + 0.03);
+        box(0.05, 0.45, 0.05, -o.w / 2 + 0.05, 0.225, -o.d / 2 + 0.05);
+        box(0.05, 0.45, 0.05, o.w / 2 - 0.05, 0.225, -o.d / 2 + 0.05);
+        box(0.05, 0.45, 0.05, -o.w / 2 + 0.05, 0.225, o.d / 2 - 0.05);
+        box(0.05, 0.45, 0.05, o.w / 2 - 0.05, 0.225, o.d / 2 - 0.05);
+      } else if (o.type === 'tv_unit') {
+        box(o.w, 0.48, o.d, 0, 0.24, 0);
+        const screenMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.1, metalness: 0.6 });
+        box(o.w * 0.8, 0.72, 0.06, 0, 0.88, 0, screenMat);
+      } else if (o.type === 'car') {
+        box(o.w, 0.6, o.d, 0, 0.48, 0, mat);
+        const cabinMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.15, metalness: 0.5 });
+        box(o.w * 0.86, 0.52, o.d * 0.52, 0, 1.0, -0.2, cabinMat);
+        const wheelMat = new THREE.MeshStandardMaterial({ color: 0x09090b, roughness: 0.9 });
+        [[-o.w / 2, o.d * 0.3], [o.w / 2, o.d * 0.3], [-o.w / 2, -o.d * 0.3], [o.w / 2, -o.d * 0.3]].forEach(([wx, wz]) => {
+          const wh = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.32, 0.24, 14), wheelMat);
+          wh.rotation.z = Math.PI / 2;
+          wh.position.set(wx, 0.32, wz);
+          group.add(wh);
+        });
+      } else if (o.type === 'dog' || o.type === 'cat' || o.type === 'rabbit') {
+        // Cute compound pet
+        box(o.w * 0.8, o.h * 0.48, o.d * 0.72, 0, o.h * 0.52, 0); // body
+        box(o.w * 0.58, o.h * 0.42, o.d * 0.32, 0, o.h * 0.82, o.d * 0.36); // head
+        box(o.w * 0.18, o.h * 0.36, o.w * 0.18, -o.w * 0.25, o.h * 0.18, o.d * 0.25); // leg
+        box(o.w * 0.18, o.h * 0.36, o.w * 0.18, o.w * 0.25, o.h * 0.18, o.d * 0.25);
+        box(o.w * 0.18, o.h * 0.36, o.w * 0.18, -o.w * 0.25, o.h * 0.18, -o.d * 0.25);
+        box(o.w * 0.18, o.h * 0.36, o.w * 0.18, o.w * 0.25, o.h * 0.18, -o.d * 0.25);
+      } else if (o.type === 'stairs_straight') {
+        const steps = 10;
+        for (let i = 0; i < steps; i++) {
+          box(o.w, o.h / steps, o.d / steps, 0, (i + 0.5) * (o.h / steps), -o.d / 2 + (i + 0.5) * (o.d / steps));
+        }
+      } else {
+        // Default architectural box
+        box(o.w, o.h, o.d, 0, o.h / 2, 0);
+      }
+
+      group.userData = { id: o.id };
+      group.traverse(ch => { ch.userData = { id: o.id }; });
+      group.position.set(o.x, o.y + (o.floor - 1) * appState.floorHeight, o.z);
+      group.rotation.y = (o.rot * Math.PI) / 180;
+      return group;
+    }
+
+    function rebuild3D() {
+      if (!scene) return;
+      poolWaterMeshes = [];
+      meshMap.forEach(m => scene.remove(m));
+      meshMap.clear();
+
+      appState.objects.forEach(o => {
+        if (o.hidden || appState.layersVisible[o.cat] === false) return;
+        const m = buildObjectMesh(o);
+        meshMap.set(o.id, m);
+        scene.add(m);
+      });
+      sync3DSelection();
+    }
+
+    function sync3DSelection() {
+      if (selectionHelper) { scene.remove(selectionHelper); selectionHelper = null; }
+      const m = meshMap.get(appState.selectedId);
+      if (m) {
+        selectionHelper = new THREE.BoxHelper(m, 0x38bdf8);
+        scene.add(selectionHelper);
+      }
+    }
+
+    function onPointerDown3D(e) {
+      const rect = renderer.domElement.getBoundingClientRect();
+      mouse3d.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+      mouse3d.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+      raycaster.setFromCamera(mouse3d, camera);
+      const targets = Array.from(meshMap.values());
+      const hits = raycaster.intersectObjects(targets, true);
+      if (hits.length > 0) {
+        const hitId = hits[0].object.userData.id;
+        if (hitId) {
+          appState.selectedId = hitId;
+          sync3DSelection();
+          renderProperties();
+          draw2D();
+        }
+      }
+    }
+
+    function animate3D() {
+      requestAnimationFrame(animate3D);
+      const t = performance.now() * 0.001;
+      poolWaterMeshes.forEach(w => {
+        if (w.material && w.material.map) {
+          w.material.map.offset.x = (t * 0.05) % 1;
+          w.material.map.offset.y = (t * 0.03) % 1;
+        }
+      });
+      if (controls) controls.update();
+      if (renderer && scene && camera) renderer.render(scene, camera);
+    }
+
+    // =========================================================================
+    // SYNC & RESIZE
+    // =========================================================================
+    function syncAll() {
+      draw2D();
+      rebuild3D();
+      renderProperties();
+    }
+
+    function resizeViewports() {
+      const w2 = document.getElementById('viewport2d-wrap');
+      if (w2 && !w2.classList.contains('hidden')) {
+        canvas2d.width = Math.max(10, w2.clientWidth);
+        canvas2d.height = Math.max(10, w2.clientHeight);
+        draw2D();
+      }
+      const w3 = document.getElementById('viewport3d');
+      if (w3 && renderer && camera && !document.getElementById('viewport3d-wrap').classList.contains('hidden')) {
+        const cw = Math.max(10, w3.clientWidth);
+        const ch = Math.max(10, w3.clientHeight);
+        camera.aspect = cw / ch;
+        camera.updateProjectionMatrix();
+        renderer.setSize(cw, ch);
+      }
+    }
+
+    window.addEventListener('resize', resizeViewports);
+    window.addEventListener('keydown', e => {
+      if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') return;
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); undo(); }
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'y') { e.preventDefault(); redo(); }
+      if (e.key === 'Delete' || e.key === 'Backspace') deleteSelected();
+    });
+
+    document.getElementById('project-name-input').addEventListener('change', () => {
+      saveCurrentProject(false);
+    });
+
+    // =========================================================================
+    // BOOTSTRAP
+    // =========================================================================
+    window.onload = () => {
+      try {
+        const savedFav = JSON.parse(localStorage.getItem(STORAGE_KEY_FAVCOLORS));
+        if (Array.isArray(savedFav)) appState.favoriteColors = savedFav;
+      } catch {}
+
+      renderCategoryTabs();
+      renderCatalog();
+      init3D();
+      resizeViewports();
+
+      const activeId = localStorage.getItem(STORAGE_KEY_ACTIVE);
+      const saved = getSavedProjects();
+      if (activeId && saved[activeId]) {
+        loadProject(activeId);
+      } else {
+        loadDemoHouse();
+      }
+      reset2DView();
+      animate3D();
+    };
+  </script>
+</body>
+</html>
